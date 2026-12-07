@@ -109,7 +109,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) => {
   }, [isOpen, onClose]);
 
   return (
-    <div>
+    <div className="lg:flex-shrink-0">
       {/* Mobile Overlay */}
       <div
         className={cn(
@@ -126,7 +126,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) => {
       <aside
         data-lenis-prevent
         className={cn(
-          "fixed top-0 left-0 z-50 h-full w-64 transform bg-background border-r transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] lg:static lg:translate-x-0",
+          "fixed top-0 left-0 z-50 h-full w-64 transform bg-background border-r transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-14 lg:z-30 lg:h-[calc(100vh-3.5rem)] lg:self-start lg:translate-x-0",
           isOpen ? "translate-x-0" : "-translate-x-full",
           className
         )}
