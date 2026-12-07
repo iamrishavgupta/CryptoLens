@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
+import Logo from "@/components/common/Logo";
 import { WalletConnect } from "../web3/WalletConnect";
 import { useAuth } from "@/hooks/useAuth";
 import { useGlobalMarketData } from "@/hooks/useMarketData";
@@ -132,9 +133,9 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) => {
       >
         <div className="flex h-full flex-col">
           {/* Header */}
-          <div className="flex items-center justify-between p-4 border-b lg:hidden">
-            <h2 className="text-lg font-semibold">Menu</h2>
-            <div className="flex items-center gap-1">
+          <div className="flex items-center justify-between px-4 py-3 border-b lg:hidden">
+            <Logo size="sm" onClick={onClose} />
+            <div className="flex items-center gap-1 flex-shrink-0">
               <ThemeToggle />
               <Button
                 variant="ghost"

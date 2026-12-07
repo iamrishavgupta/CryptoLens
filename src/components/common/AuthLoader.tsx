@@ -8,8 +8,8 @@ import {
   Wallet,
   CheckCircle,
   Bitcoin,
-  TrendingUp,
 } from "lucide-react";
+import { CryptoLensMark } from "@/components/common/Logo";
 
 interface AuthLoaderProps {
   type?: "login" | "register" | "oauth";
@@ -108,8 +108,8 @@ export function AuthLoader({
     <div className={cn("flex flex-col items-center space-y-6 py-8", className)}>
       {/* Animated crypto logo */}
       <div className="relative">
-        <div className="w-16 h-16 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center animate-pulse">
-          <TrendingUp className="w-8 h-8 text-white" />
+        <div className="w-16 h-16 rounded-full bg-[#06120B] border border-green-500/30 flex items-center justify-center animate-pulse">
+          <CryptoLensMark className="w-10 h-10" />
         </div>
         <div className="absolute -inset-2 rounded-full border-2 border-primary/30 animate-spin" />
         <div className="absolute -inset-4 rounded-full border border-primary/20 animate-ping" />

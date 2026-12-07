@@ -9,7 +9,7 @@ const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title:
-    "CryptoPlatform - Advanced Cryptocurrency Analytics & Portfolio Management",
+    "CryptoLens - Advanced Cryptocurrency Analytics & Portfolio Management",
   description:
     "The most comprehensive cryptocurrency platform with real-time market data, portfolio management, DeFi integration, and educational content. Track 10,000+ cryptocurrencies with advanced analytics.",
   keywords: [
@@ -24,9 +24,9 @@ export const metadata: Metadata = {
     "crypto analytics",
     "market data",
   ],
-  authors: [{ name: "CryptoPlatform Team" }],
-  creator: "CryptoPlatform",
-  publisher: "CryptoPlatform",
+  authors: [{ name: "CryptoLens Team" }],
+  creator: "CryptoLens",
+  publisher: "CryptoLens",
   formatDetection: {
     email: false,
     address: false,
@@ -39,17 +39,17 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   openGraph: {
-    title: "CryptoPlatform - Advanced Cryptocurrency Analytics",
+    title: "CryptoLens - Advanced Cryptocurrency Analytics",
     description:
       "Track, analyze, and manage your cryptocurrency investments with real-time data and powerful tools.",
     url: "/",
-    siteName: "CryptoPlatform",
+    siteName: "CryptoLens",
     images: [
       {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "CryptoPlatform - Cryptocurrency Analytics Platform",
+        alt: "CryptoLens - Cryptocurrency Analytics Platform",
       },
     ],
     locale: "en_US",
@@ -57,11 +57,11 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "CryptoPlatform - Advanced Cryptocurrency Analytics",
+    title: "CryptoLens - Advanced Cryptocurrency Analytics",
     description:
       "Track, analyze, and manage your cryptocurrency investments with real-time data and powerful tools.",
     images: ["/og-image.png"],
-    creator: "@cryptoplatform",
+    creator: "@cryptolens",
   },
   robots: {
     index: true,

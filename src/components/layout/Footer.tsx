@@ -2,7 +2,8 @@
 
 import React from "react";
 import Link from "next/link";
-import { TrendingUp, Twitter, Github, Linkedin, Mail } from "lucide-react";
+import { Twitter, Github, Linkedin, Mail } from "lucide-react";
+import { Logo } from "@/components/common/Logo";
 import { Button } from "@/components/ui/button";
 
 export const Footer: React.FC = () => {
@@ -67,14 +68,7 @@ export const Footer: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-8 mb-8">
           {/* Brand Section */}
           <div className="lg:col-span-2">
-            <div className="flex items-center space-x-2 mb-4">
-              <div className="h-8 w-8 rounded-full bg-gradient-to-r from-primary to-blue-600 flex items-center justify-center">
-                <TrendingUp className="h-4 w-4 text-white" />
-              </div>
-              <span className="text-xl font-bold bg-gradient-to-r from-primary to-blue-600 bg-clip-text text-transparent">
-                CoinLens
-              </span>
-            </div>
+            <Logo asLink={false} size="md" className="mb-4" />
             <p className="text-muted-foreground mb-6 max-w-sm">
               Your comprehensive platform for cryptocurrency market data,
               portfolio management, and Web3 integration. Track, analyze, and
@@ -121,7 +115,7 @@ export const Footer: React.FC = () => {
         {/* Bottom Section */}
         <div className="border-t pt-8 flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
           <div className="text-sm text-muted-foreground">
-            © {currentYear} CoinLens. All rights reserved.
+            © {currentYear} CryptoLens. All rights reserved.
           </div>
           <div className="flex items-center space-x-6 text-sm text-muted-foreground">
             <span>Market data provided by CoinGecko</span>

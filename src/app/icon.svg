@@ -1,0 +1,53 @@
+<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="icon-ring" x1="20" y1="16" x2="76" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6BFF8B" />
+      <stop offset="50%" stop-color="#28D964" />
+      <stop offset="100%" stop-color="#149A48" />
+    </linearGradient>
+    <linearGradient id="icon-fold" x1="20" y1="48" x2="70" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#096B3A" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#054C2A" stop-opacity="0.96" />
+    </linearGradient>
+    <linearGradient id="icon-handle" x1="61" y1="60" x2="86" y2="85" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#199F4B" />
+      <stop offset="55%" stop-color="#2CE06B" />
+      <stop offset="100%" stop-color="#6BFF8B" />
+    </linearGradient>
+    <linearGradient id="icon-candle" x1="47" y1="32" x2="47" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6BFF8B" />
+      <stop offset="100%" stop-color="#20CE5E" />
+    </linearGradient>
+    <clipPath id="icon-clip">
+      <path d="M 75.2 27.0 A 34 34 0 1 0 71.4 69.6 L 61.0 59.6 A 19.5 19.5 0 1 1 61.0 32.4 Z" />
+    </clipPath>
+  </defs>
+
+  <rect width="100" height="100" rx="22" fill="#06120B" />
+  <g transform="translate(50 50) scale(0.84) translate(-50 -50)">
+    <path
+      d="M 75.2 27.0 A 34 34 0 1 0 71.4 69.6 L 61.0 59.6 A 19.5 19.5 0 1 1 61.0 32.4 Z"
+      fill="url(#icon-ring)"
+    />
+    <g clip-path="url(#icon-clip)">
+      <path d="M 10 46 Q 28 73 74 71 L 68 85 L 10 82 Z" fill="url(#icon-fold)" />
+    </g>
+    <line
+      x1="64"
+      y1="63"
+      x2="85"
+      y2="84"
+      stroke="url(#icon-handle)"
+      stroke-width="12.5"
+      stroke-linecap="round"
+    />
+    <g stroke="url(#icon-candle)" fill="url(#icon-candle)">
+      <line x1="36" y1="43" x2="36" y2="60" stroke-width="2" stroke-linecap="round" />
+      <rect x="33.5" y="47" width="5" height="9" rx="0.8" stroke="none" />
+      <line x1="47" y1="32" x2="47" y2="54" stroke-width="2" stroke-linecap="round" />
+      <rect x="44.5" y="36.5" width="5" height="13" rx="0.8" stroke="none" />
+      <line x1="58" y1="36" x2="58" y2="57" stroke-width="2" stroke-linecap="round" />
+      <rect x="55.5" y="41" width="5" height="11" rx="0.8" stroke="none" />
+    </g>
+  </g>
+</svg>

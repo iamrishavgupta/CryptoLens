@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import Logo from "@/components/common/Logo";
 
 interface NavigationItem {
   label: string;
@@ -125,13 +126,8 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) => {
       >
         <div className="flex h-full flex-col">
           {/* Header */}
-          <div className="flex h-16 items-center justify-between px-6 border-b">
-            <Link href="/" className="flex items-center space-x-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <BarChart3 className="h-4 w-4" />
-              </div>
-              <span className="text-lg font-semibold">CoinLens</span>
-            </Link>
+          <div className="flex h-16 items-center justify-between px-4 border-b">
+            <Logo size="sm" onClick={onClose} />
             <Button
               variant="ghost"
               size="sm"

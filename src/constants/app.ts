@@ -31,16 +31,16 @@ export const API_CONFIG = {
 
 // Application Configuration
 export const APP_CONFIG = {
-  NAME: process.env.NEXT_PUBLIC_APP_NAME || "CryptoPlatform",
+  NAME: process.env.NEXT_PUBLIC_APP_NAME || "CryptoLens",
   URL: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
   DESCRIPTION:
     "Advanced cryptocurrency analytics and portfolio management platform",
   VERSION: "1.0.0",
-  AUTHOR: "CryptoPlatform Team",
+  AUTHOR: "CryptoLens Team",
   SOCIAL: {
-    TWITTER: "@cryptoplatform",
-    GITHUB: "https://github.com/cryptoplatform",
-    DISCORD: "https://discord.gg/cryptoplatform",
+    TWITTER: "@cryptolens",
+    GITHUB: "https://github.com/cryptolens",
+    DISCORD: "https://discord.gg/cryptolens",
   },
 } as const;
 
