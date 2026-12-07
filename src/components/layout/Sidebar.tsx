@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -8,9 +8,7 @@ import {
   Wallet,
   Coins,
   Image,
-  Newspaper,
   BarChart3,
-  Settings,
   Star,
   BookOpen,
   X,
@@ -22,9 +20,9 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { WalletConnect } from "../web3/WalletConnect";
-import { db } from "@/lib/firebase";
-import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { useAuth } from "@/hooks/useAuth";
+import { useGlobalMarketData } from "@/hooks/useMarketData";
+import { useUnreadNotificationsCount } from "@/hooks/usePlatformData";
 
 interface NavigationItem {
   label: string;
@@ -50,49 +48,37 @@ const navigationItems: NavigationItem[] = [
   { label: "Watchlist", href: "/watchlist", icon: Star },
 ];
 
-function SidebarMarketStats() {
-  const [stats, setStats] = React.useState<{
-    marketCap: string;
-    volume: string;
-    btcDom: string;
-  } | null>(null);
+const formatCompactCurrency = (n?: number) => {
+  if (n == null || !Number.isFinite(n) || n <= 0) return null;
+  if (n >= 1e12) return `$${(n / 1e12).toFixed(2)}T`;
+  if (n >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
+  return `$${n.toLocaleString()}`;
+};
 
-  React.useEffect(() => {
-    fetch("/api/market/global")
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.success) {
-          const d = json.data;
-          const fmt = (n: number) => {
-            if (n >= 1e12) return `$${(n / 1e12).toFixed(2)}T`;
-            if (n >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
-            return `$${n.toLocaleString()}`;
-          };
-          setStats({
-            marketCap: fmt(d.totalMarketCap),
-            volume: fmt(d.totalVolume),
-            btcDom: `${d.bitcoinDominance.toFixed(1)}%`,
-          });
-        }
-      })
-      .catch(() => { });
-  }, []);
+function SidebarMarketStats() {
+  const { globalData } = useGlobalMarketData("usd");
+  const marketCap = formatCompactCurrency(globalData?.totalMarketCap);
+  const volume = formatCompactCurrency(globalData?.totalVolume);
+  const btcDom =
+    globalData?.bitcoinDominance != null
+      ? `${globalData.bitcoinDominance.toFixed(1)}%`
+      : null;
 
   return (
-    <div className="px-3 py-2 text-sm">
+    <div className="px-3 py-2 text-sm tabular-metrics">
       <div className="flex justify-between items-center mb-2">
         <span className="text-muted-foreground">Market Cap</span>
         <span className="font-medium text-green-500">
-          {stats?.marketCap || "..."}
+          {marketCap || "..."}
         </span>
       </div>
       <div className="flex justify-between items-center mb-2">
         <span className="text-muted-foreground">24h Volume</span>
-        <span className="font-medium">{stats?.volume || "..."}</span>
+        <span className="font-medium">{volume || "..."}</span>
       </div>
       <div className="flex justify-between items-center">
         <span className="text-muted-foreground">BTC Dom</span>
-        <span className="font-medium">{stats?.btcDom || "..."}</span>
+        <span className="font-medium">{btcDom || "..."}</span>
       </div>
     </div>
   );
@@ -101,39 +87,45 @@ function SidebarMarketStats() {
 const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) => {
   const pathname = usePathname();
   const { user } = useAuth();
-  const [unreadNotifications, setUnreadNotifications] = React.useState(0);
+  const [mounted, setMounted] = useState(false);
 
-  React.useEffect(() => {
-    if (!user?.uid) {
-      setUnreadNotifications(0);
-      return;
-    }
-    const q = query(
-      collection(db, "alerts"),
-      where("userId", "==", user.uid),
-      where("isTriggered", "==", true)
-    );
-    const unsub = onSnapshot(q, (snap) => {
-      const count = snap.docs.filter((d) => !d.data().notificationRead).length;
-      setUnreadNotifications(count);
-    });
-    return () => unsub();
-  }, [user?.uid]);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const unreadNotifications = useUnreadNotificationsCount(
+    mounted ? user?.uid : undefined
+  );
+
+  // Close mobile drawer on Escape key
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
 
   return (
     <div>
       {/* Mobile Overlay */}
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm lg:hidden"
-          onClick={onClose}
-        />
-      )}
+      <div
+        className={cn(
+          "fixed inset-0 z-40 bg-black/25 backdrop-blur-sm transition-opacity duration-200 lg:hidden",
+          isOpen
+            ? "pointer-events-auto opacity-100"
+            : "pointer-events-none opacity-0"
+        )}
+        onClick={onClose}
+        aria-hidden={!isOpen}
+      />
 
       {/* Sidebar */}
       <aside
+        data-lenis-prevent
         className={cn(
-          "fixed top-0 left-0 z-50 h-full w-64 transform bg-background border-r transition-transform duration-200 ease-in-out lg:static lg:translate-x-0",
+          "fixed top-0 left-0 z-50 h-full w-64 transform bg-background border-r transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] lg:static lg:translate-x-0",
           isOpen ? "translate-x-0" : "-translate-x-full",
           className
         )}
@@ -144,7 +136,12 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) => {
             <h2 className="text-lg font-semibold">Menu</h2>
             <div className="flex items-center gap-1">
               <ThemeToggle />
-              <Button variant="ghost" size="icon" onClick={onClose}>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Close navigation menu"
+                onClick={onClose}
+              >
                 <X className="h-5 w-5" />
               </Button>
             </div>
@@ -152,7 +149,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) => {
 
           {/* Navigation */}
           <ScrollArea className="flex-1 py-4">
-            <nav className="space-y-1 px-4">
+            <nav className="space-y-1 px-4" aria-label="Sidebar navigation">
               {navigationItems.map((item) => {
                 const isActive = pathname === item.href;
                 return (
@@ -163,7 +160,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) => {
                       if (window.innerWidth < 1024) onClose();
                     }}
                     className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                      "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.98]",
                       isActive
                         ? "bg-coingecko-green-500 text-white"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -183,7 +180,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) => {
                 );
               })}
 
-              <div className="">
+              <div className="pt-1">
                 <WalletConnect />
               </div>
 
@@ -194,11 +191,18 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) => {
                 </div>
                 <Link
                   href="/notifications"
-                  onClick={() => { if (window.innerWidth < 1024) onClose(); }}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                  onClick={() => {
+                    if (window.innerWidth < 1024) onClose();
+                  }}
+                  className={cn(
+                    "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 active:scale-[0.98]",
+                    pathname === "/notifications"
+                      ? "bg-coingecko-green-500 text-white"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
                 >
                   {unreadNotifications > 0 ? (
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
+                    <span className="tabular-metrics flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
                       {unreadNotifications}
                     </span>
                   ) : (
@@ -208,13 +212,19 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) => {
                 </Link>
                 <Link
                   href="/alerts"
-                  onClick={() => { if (window.innerWidth < 1024) onClose(); }}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                  onClick={() => {
+                    if (window.innerWidth < 1024) onClose();
+                  }}
+                  className={cn(
+                    "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 active:scale-[0.98]",
+                    pathname === "/alerts"
+                      ? "bg-coingecko-green-500 text-white"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
                 >
                   <span className="h-4 w-4 text-yellow-500">🔔</span>
                   <span>Price Alerts</span>
                 </Link>
-
               </div>
 
               {/* Market Stats */}
@@ -224,10 +234,6 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) => {
                 </div>
                 <SidebarMarketStats />
               </div>
-
-              {/* Support */}
-
-
             </nav>
           </ScrollArea>
         </div>

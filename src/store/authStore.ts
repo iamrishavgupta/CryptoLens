@@ -15,7 +15,6 @@ import {
 import { auth } from "@/lib/firebase";
 import { AuthCookieManager } from "@/lib/auth-utils";
 
-// Helper function to convert Firebase User to our User type
 const convertFirebaseUser = (firebaseUser: FirebaseUser): User => ({
   uid: firebaseUser.uid,
   email: firebaseUser.email || "",
@@ -50,16 +49,17 @@ const convertFirebaseUser = (firebaseUser: FirebaseUser): User => ({
   },
 });
 
-// Initialize auth providers
 const googleProvider = new GoogleAuthProvider();
 const githubProvider = new GithubAuthProvider();
+
+let authInitPromise: Promise<void> | null = null;
 
 interface AuthState {
   user: User | null;
   isLoading: boolean;
+  isInitialized: boolean;
   error: string | null;
 
-  // Actions
   setUser: (user: User | null) => void;
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
@@ -83,6 +83,7 @@ export const useAuthStore = create<AuthState>()(
       (set, get) => ({
         user: null,
         isLoading: false,
+        isInitialized: false,
         error: null,
 
         setUser: (user) => set({ user }),
@@ -98,14 +99,9 @@ export const useAuthStore = create<AuthState>()(
               password
             );
             const user = convertFirebaseUser(userCredential.user);
-
-            // Get Firebase ID token for middleware
             const idToken = await userCredential.user.getIdToken();
-
-            // Set auth cookies for middleware
             AuthCookieManager.setAuthCookies(user, idToken);
-
-            set({ user, isLoading: false });
+            set({ user, isLoading: false, isInitialized: true });
           } catch (error) {
             const errorMessage =
               error instanceof Error ? error.message : "Login failed";
@@ -119,14 +115,9 @@ export const useAuthStore = create<AuthState>()(
             set({ isLoading: true, error: null });
             const userCredential = await signInWithPopup(auth, googleProvider);
             const user = convertFirebaseUser(userCredential.user);
-
-            // Get Firebase ID token for middleware
             const idToken = await userCredential.user.getIdToken();
-
-            // Set auth cookies for middleware
             AuthCookieManager.setAuthCookies(user, idToken);
-
-            set({ user, isLoading: false });
+            set({ user, isLoading: false, isInitialized: true });
           } catch (error) {
             const errorMessage =
               error instanceof Error ? error.message : "Google login failed";
@@ -140,14 +131,9 @@ export const useAuthStore = create<AuthState>()(
             set({ isLoading: true, error: null });
             const userCredential = await signInWithPopup(auth, githubProvider);
             const user = convertFirebaseUser(userCredential.user);
-
-            // Get Firebase ID token for middleware
             const idToken = await userCredential.user.getIdToken();
-
-            // Set auth cookies for middleware
             AuthCookieManager.setAuthCookies(user, idToken);
-
-            set({ user, isLoading: false });
+            set({ user, isLoading: false, isInitialized: true });
           } catch (error) {
             const errorMessage =
               error instanceof Error ? error.message : "GitHub login failed";
@@ -160,10 +146,7 @@ export const useAuthStore = create<AuthState>()(
           try {
             set({ isLoading: true });
             await signOut(auth);
-
-            // Clear auth cookies
             AuthCookieManager.clearAuthCookies();
-
             set({ user: null, isLoading: false, error: null });
           } catch (error) {
             set({
@@ -186,19 +169,11 @@ export const useAuthStore = create<AuthState>()(
               email,
               password
             );
-
-            // Update the user's display name
             await firebaseUpdateProfile(userCredential.user, { displayName });
-
             const user = convertFirebaseUser(userCredential.user);
-
-            // Get Firebase ID token for middleware
             const idToken = await userCredential.user.getIdToken();
-
-            // Set auth cookies for middleware
             AuthCookieManager.setAuthCookies(user, idToken);
-
-            set({ user, isLoading: false });
+            set({ user, isLoading: false, isInitialized: true });
           } catch (error) {
             const errorMessage =
               error instanceof Error ? error.message : "Registration failed";
@@ -213,7 +188,6 @@ export const useAuthStore = create<AuthState>()(
             const { user } = get();
             if (!user) throw new Error("No user logged in");
 
-            // Update Firebase profile if display name or photo URL changed
             if (auth.currentUser && (updates.displayName || updates.photoURL)) {
               await firebaseUpdateProfile(auth.currentUser, {
                 displayName:
@@ -222,7 +196,6 @@ export const useAuthStore = create<AuthState>()(
               });
             }
 
-            // Update local user state
             const updatedUser = { ...user, ...updates };
             set({ user: updatedUser, isLoading: false });
           } catch (error) {
@@ -255,18 +228,26 @@ export const useAuthStore = create<AuthState>()(
         },
 
         initializeAuth: async () => {
-          return new Promise((resolve) => {
-            const unsubscribe = auth.onAuthStateChanged((firebaseUser) => {
+          if (typeof window === "undefined") return;
+          if (authInitPromise) return authInitPromise;
+
+          authInitPromise = new Promise((resolve) => {
+            let resolved = false;
+            auth.onAuthStateChanged((firebaseUser) => {
               if (firebaseUser) {
                 const user = convertFirebaseUser(firebaseUser);
-                set({ user, isLoading: false });
+                set({ user, isLoading: false, isInitialized: true });
               } else {
-                set({ user: null, isLoading: false });
+                set({ user: null, isLoading: false, isInitialized: true });
               }
-              unsubscribe();
-              resolve();
+              if (!resolved) {
+                resolved = true;
+                resolve();
+              }
             });
           });
+
+          return authInitPromise;
         },
       }),
       {

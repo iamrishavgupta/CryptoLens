@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -13,10 +13,12 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { motion } from "motion/react";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { MOTION_EASE, MOTION_DURATION } from "@/lib/motion-tokens";
 
 interface PriceData {
   timestamp: number;
@@ -46,6 +48,40 @@ const TIME_RANGES = [
   { label: "1Y", value: "1y", hours: 8760, points: 150 },
 ] as const;
 
+const formatChartPrice = (price: number) => {
+  if (price < 1) return `$${price.toFixed(6)}`;
+  if (price < 100) return `$${price.toFixed(4)}`;
+  return `$${price.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+};
+
+interface ChartTooltipContentProps extends TooltipProps<number, string> {
+  showVolume?: boolean;
+}
+
+const ChartTooltipContent = React.memo(function ChartTooltipContent({
+  active,
+  payload,
+  showVolume,
+}: ChartTooltipContentProps) {
+  if (!active || !payload?.length) return null;
+  const point = payload[0].payload as PriceData;
+  return (
+    <div className="max-w-52 rounded-lg border bg-background/95 p-3 shadow-lg backdrop-blur">
+      <p className="text-xs text-muted-foreground">
+        {new Date(point.timestamp).toLocaleString()}
+      </p>
+      <p className="tabular-metrics mt-1 text-sm font-semibold">
+        {formatChartPrice(point.price)}
+      </p>
+      {showVolume && point.volume != null && (
+        <p className="tabular-metrics text-xs text-muted-foreground">
+          Volume: ${(point.volume / 1_000_000).toFixed(2)}M
+        </p>
+      )}
+    </div>
+  );
+});
+
 export function PriceChart({
   coinId,
   symbol,
@@ -59,21 +95,26 @@ export function PriceChart({
   height = 270,
 }: PriceChartProps) {
   const [selectedRange, setSelectedRange] = useState("7d");
-  const [priceData, setPriceData] = useState<PriceData[]>([]);
-  const [loading, setLoading] = useState(true);
+  const prevRangeRef = useRef(selectedRange);
+  const shouldAnimateSeries = prevRangeRef.current !== selectedRange;
+  prevRangeRef.current = selectedRange;
+
   const activeRange = useMemo(
-    () => TIME_RANGES.find((range) => range.value === selectedRange) || TIME_RANGES[2],
+    () =>
+      TIME_RANGES.find((range) => range.value === selectedRange) ||
+      TIME_RANGES[2],
     [selectedRange]
   );
 
-  const isPositive = priceChangePercentage24h >= 0;
-  const TrendIcon = isPositive ? TrendingUp : TrendingDown;
-  const trendColor = isPositive ? "text-green-500" : "text-red-500";
-  const chartColor = isPositive ? "#22c55e" : "#ef4444";
+  // Anchor timestamp to nearest minute so switching/live updates stay stable
+  const anchorTimestamp = useMemo(() => {
+    const minuteMs = 60_000;
+    return Math.floor(Date.now() / minuteMs) * minuteMs;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coinId, selectedRange]);
 
-  useEffect(() => {
-    setLoading(true);
-    const now = Date.now();
+  const { priceData, minPrice, maxPrice } = useMemo(() => {
+    const now = anchorTimestamp;
     let data: PriceData[] = [];
 
     if (priceHistory?.length && activeRange.hours <= 168) {
@@ -90,7 +131,10 @@ export function PriceChart({
       data = sampled.map((price, index) => ({
         timestamp:
           now -
-          activeRange.hours * 60 * 60 * 1000 *
+          activeRange.hours *
+            60 *
+            60 *
+            1000 *
             (1 - index / Math.max(sampled.length - 1, 1)),
         price,
       }));
@@ -114,16 +158,40 @@ export function PriceChart({
       });
     }
 
-    if (data.length) data[data.length - 1].price = currentPrice;
-    setPriceData(data);
-    setLoading(false);
-  }, [activeRange, coinId, currentPrice, priceChangePercentage24h, priceHistory, selectedRange]);
+    if (data.length) {
+      data[data.length - 1] = {
+        ...data[data.length - 1],
+        price: currentPrice,
+      };
+    }
 
-  const formatPrice = (price: number) => {
-    if (price < 1) return `$${price.toFixed(6)}`;
-    if (price < 100) return `$${price.toFixed(4)}`;
-    return `$${price.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
-  };
+    let min = Infinity;
+    let max = -Infinity;
+    for (let i = 0; i < data.length; i++) {
+      const p = data[i].price;
+      if (p < min) min = p;
+      if (p > max) max = p;
+    }
+
+    return {
+      priceData: data,
+      minPrice: Number.isFinite(min) ? min : null,
+      maxPrice: Number.isFinite(max) ? max : null,
+    };
+  }, [
+    activeRange,
+    anchorTimestamp,
+    coinId,
+    currentPrice,
+    priceChangePercentage24h,
+    priceHistory,
+    selectedRange,
+  ]);
+
+  const isPositive = priceChangePercentage24h >= 0;
+  const TrendIcon = isPositive ? TrendingUp : TrendingDown;
+  const trendColor = isPositive ? "text-green-500" : "text-red-500";
+  const chartColor = isPositive ? "#22c55e" : "#ef4444";
 
   const formatXAxisLabel = (timestamp: number) => {
     const date = new Date(timestamp);
@@ -131,27 +199,12 @@ export function PriceChart({
       return date.toLocaleTimeString("en-US", { hour: "numeric" });
     }
     if (activeRange.hours >= 8760) {
-      return date.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+      return date.toLocaleDateString("en-US", {
+        month: "short",
+        year: "2-digit",
+      });
     }
     return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  };
-
-  const CustomTooltip = ({ active, payload }: TooltipProps<number, string>) => {
-    if (!active || !payload?.length) return null;
-    const point = payload[0].payload as PriceData;
-    return (
-      <div className="max-w-52 rounded-lg border bg-background/95 p-3 shadow-lg backdrop-blur">
-        <p className="text-xs text-muted-foreground">
-          {new Date(point.timestamp).toLocaleString()}
-        </p>
-        <p className="mt-1 text-sm font-semibold">{formatPrice(point.price)}</p>
-        {showVolume && point.volume != null && (
-          <p className="text-xs text-muted-foreground">
-            Volume: ${(point.volume / 1_000_000).toFixed(2)}M
-          </p>
-        )}
-      </div>
-    );
   };
 
   const sharedChartProps = {
@@ -160,7 +213,12 @@ export function PriceChart({
   };
 
   return (
-    <Card className={cn("overflow-hidden rounded-none border-x-0 shadow-none sm:rounded-xl sm:border sm:shadow-sm", className)}>
+    <Card
+      className={cn(
+        "overflow-hidden rounded-none border-x-0 shadow-none sm:rounded-xl sm:border sm:shadow-sm",
+        className
+      )}
+    >
       <CardHeader className="space-y-3 px-3 pb-2 pt-4 sm:px-6 sm:pt-6">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -172,101 +230,157 @@ export function PriceChart({
             </p>
           </div>
           <div className="flex-shrink-0 text-right">
-            <p className="text-sm font-semibold">{formatPrice(currentPrice)}</p>
-            <p className={cn("inline-flex items-center gap-0.5 text-xs font-medium", trendColor)}>
+            <p className="tabular-metrics text-sm font-semibold">
+              {formatChartPrice(currentPrice)}
+            </p>
+            <p
+              className={cn(
+                "tabular-metrics inline-flex items-center gap-0.5 text-xs font-medium",
+                trendColor
+              )}
+            >
               <TrendIcon className="h-3 w-3" />
-              {priceChangePercentage24h >= 0 ? "+" : ""}{priceChangePercentage24h.toFixed(2)}%
+              {priceChangePercentage24h >= 0 ? "+" : ""}
+              {priceChangePercentage24h.toFixed(2)}%
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-6 gap-1" aria-label="Chart time range">
-          {TIME_RANGES.map((range) => (
-            <Button
-              key={range.value}
-              type="button"
-              variant={selectedRange === range.value ? "default" : "ghost"}
-              size="sm"
-              onClick={() => setSelectedRange(range.value)}
-              className="h-8 min-w-0 px-1 text-[11px] sm:text-xs"
-            >
-              {range.label}
-            </Button>
-          ))}
+          {TIME_RANGES.map((range) => {
+            const isSelected = selectedRange === range.value;
+            return (
+              <Button
+                key={range.value}
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedRange(range.value)}
+                aria-pressed={isSelected}
+                className={cn(
+                  "relative h-8 min-w-0 px-1 text-[11px] sm:text-xs",
+                  isSelected
+                    ? "text-white hover:bg-transparent hover:text-white"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {isSelected && (
+                  <motion.span
+                    layoutId={`chart-range-pill-${coinId}`}
+                    transition={{
+                      duration: MOTION_DURATION.dropdown,
+                      ease: MOTION_EASE,
+                    }}
+                    className="absolute inset-0 rounded-md bg-coingecko-green-500"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{range.label}</span>
+              </Button>
+            );
+          })}
         </div>
       </CardHeader>
 
       <CardContent className="px-1 pb-3 sm:px-4 sm:pb-5">
-        <div style={{ height }} className="w-full">
-          {loading ? (
-            <div className="flex h-full items-center justify-center">
-              <div className="h-7 w-7 animate-spin rounded-full border-2 border-muted border-t-primary" />
-            </div>
-          ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              {variant === "area" ? (
-                <AreaChart {...sharedChartProps}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
-                  <XAxis
-                    dataKey="timestamp"
-                    tickFormatter={formatXAxisLabel}
-                    axisLine={false}
-                    tickLine={false}
-                    minTickGap={34}
-                    tick={{ fontSize: 10, fill: "currentColor" }}
-                    className="text-muted-foreground"
-                  />
-                  <YAxis domain={["dataMin", "dataMax"]} hide />
-                  <Tooltip content={<CustomTooltip />} />
-                  <defs>
-                    <linearGradient id={`priceGradient-${coinId}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={chartColor} stopOpacity={0.28} />
-                      <stop offset="95%" stopColor={chartColor} stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <Area
-                    type="monotone"
-                    dataKey="price"
-                    stroke={chartColor}
-                    strokeWidth={2}
-                    fill={`url(#priceGradient-${coinId})`}
-                    dot={false}
-                    activeDot={{ r: 3 }}
-                    baseValue="dataMin"
-                  />
-                </AreaChart>
-              ) : (
-                <LineChart {...sharedChartProps}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.2} />
-                  <XAxis
-                    dataKey="timestamp"
-                    tickFormatter={formatXAxisLabel}
-                    axisLine={false}
-                    tickLine={false}
-                    minTickGap={34}
-                    tick={{ fontSize: 10, fill: "currentColor" }}
-                    className="text-muted-foreground"
-                  />
-                  <YAxis domain={["dataMin", "dataMax"]} hide />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Line
-                    type="monotone"
-                    dataKey="price"
-                    stroke={chartColor}
-                    strokeWidth={2}
-                    dot={false}
-                    activeDot={{ r: 3 }}
-                  />
-                </LineChart>
-              )}
-            </ResponsiveContainer>
-          )}
+        <div style={{ height }} className="w-full touch-pan-y">
+          <ResponsiveContainer width="100%" height="100%" debounce={60}>
+            {variant === "area" ? (
+              <AreaChart {...sharedChartProps}>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  vertical={false}
+                  opacity={0.2}
+                />
+                <XAxis
+                  dataKey="timestamp"
+                  tickFormatter={formatXAxisLabel}
+                  axisLine={false}
+                  tickLine={false}
+                  minTickGap={34}
+                  tick={{ fontSize: 10, fill: "currentColor" }}
+                  className="text-muted-foreground"
+                />
+                <YAxis domain={["dataMin", "dataMax"]} hide />
+                <Tooltip
+                  content={<ChartTooltipContent showVolume={showVolume} />}
+                  isAnimationActive={false}
+                />
+                <defs>
+                  <linearGradient
+                    id={`priceGradient-${coinId}`}
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                  >
+                    <stop
+                      offset="5%"
+                      stopColor={chartColor}
+                      stopOpacity={0.28}
+                    />
+                    <stop offset="95%" stopColor={chartColor} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <Area
+                  type="monotone"
+                  dataKey="price"
+                  stroke={chartColor}
+                  strokeWidth={2}
+                  fill={`url(#priceGradient-${coinId})`}
+                  dot={false}
+                  activeDot={{ r: 3 }}
+                  baseValue="dataMin"
+                  isAnimationActive={shouldAnimateSeries}
+                  animationDuration={260}
+                  animationEasing="ease-out"
+                />
+              </AreaChart>
+            ) : (
+              <LineChart {...sharedChartProps}>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  vertical={false}
+                  opacity={0.2}
+                />
+                <XAxis
+                  dataKey="timestamp"
+                  tickFormatter={formatXAxisLabel}
+                  axisLine={false}
+                  tickLine={false}
+                  minTickGap={34}
+                  tick={{ fontSize: 10, fill: "currentColor" }}
+                  className="text-muted-foreground"
+                />
+                <YAxis domain={["dataMin", "dataMax"]} hide />
+                <Tooltip
+                  content={<ChartTooltipContent showVolume={showVolume} />}
+                  isAnimationActive={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="price"
+                  stroke={chartColor}
+                  strokeWidth={2}
+                  dot={false}
+                  activeDot={{ r: 3 }}
+                  isAnimationActive={shouldAnimateSeries}
+                  animationDuration={260}
+                  animationEasing="ease-out"
+                />
+              </LineChart>
+            )}
+          </ResponsiveContainer>
         </div>
-        <div className="flex items-center justify-between px-2 text-[11px] text-muted-foreground">
-          <span>Low {priceData.length ? formatPrice(Math.min(...priceData.map((point) => point.price))) : "—"}</span>
-          <span>High {priceData.length ? formatPrice(Math.max(...priceData.map((point) => point.price))) : "—"}</span>
+        <div className="tabular-metrics flex items-center justify-between px-2 text-[11px] text-muted-foreground">
+          <span>Low {minPrice != null ? formatChartPrice(minPrice) : "—"}</span>
+          <span>
+            High {maxPrice != null ? formatChartPrice(maxPrice) : "—"}
+          </span>
         </div>
-        <span className="sr-only">24 hour price change: {formatPrice(priceChange24h)}</span>
+        <span className="sr-only">
+          24 hour price change: {formatChartPrice(priceChange24h)}
+        </span>
       </CardContent>
     </Card>
   );

@@ -1,5 +1,6 @@
-/* eslint-disable react-hooks/exhaustive-deps */
-import { useState, useEffect, useRef } from "react";
+"use client";
+
+import { useState, useEffect, useRef, useCallback } from "react";
 
 interface WebSocketConfig {
   url: string;
@@ -22,13 +23,15 @@ export function useWebSocket<T = unknown>(config: WebSocketConfig) {
   const [state, setState] = useState<WebSocketState<T>>({
     socket: null,
     lastMessage: null,
-    readyState: WebSocket.CLOSED,
+    readyState: typeof WebSocket !== "undefined" ? WebSocket.CLOSED : 3,
     error: null,
   });
 
+  const socketRef = useRef<WebSocket | null>(null);
+  const unmountedRef = useRef(false);
   const reconnectAttempts = useRef(0);
-  const reconnectTimeout = useRef<NodeJS.Timeout>();
-  const heartbeatTimeout = useRef<NodeJS.Timeout>();
+  const reconnectTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const heartbeatIntervalId = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const {
     reconnectInterval = 3000,
@@ -36,11 +39,39 @@ export function useWebSocket<T = unknown>(config: WebSocketConfig) {
     heartbeatInterval = 30000,
   } = config.options || {};
 
-  const connect = () => {
+  const clearTimers = useCallback(() => {
+    if (reconnectTimeout.current) {
+      clearTimeout(reconnectTimeout.current);
+      reconnectTimeout.current = null;
+    }
+    if (heartbeatIntervalId.current) {
+      clearInterval(heartbeatIntervalId.current);
+      heartbeatIntervalId.current = null;
+    }
+  }, []);
+
+  const disconnect = useCallback(() => {
+    clearTimers();
+    if (socketRef.current) {
+      socketRef.current.onopen = null;
+      socketRef.current.onmessage = null;
+      socketRef.current.onclose = null;
+      socketRef.current.onerror = null;
+      socketRef.current.close();
+      socketRef.current = null;
+    }
+  }, [clearTimers]);
+
+  const connect = useCallback(() => {
+    if (typeof window === "undefined" || unmountedRef.current) return;
+    disconnect();
+
     try {
       const socket = new WebSocket(config.url, config.protocols);
+      socketRef.current = socket;
 
       socket.onopen = () => {
+        if (unmountedRef.current) return;
         setState((prev) => ({
           ...prev,
           socket,
@@ -49,9 +80,8 @@ export function useWebSocket<T = unknown>(config: WebSocketConfig) {
         }));
         reconnectAttempts.current = 0;
 
-        // Start heartbeat
         if (heartbeatInterval > 0) {
-          heartbeatTimeout.current = setInterval(() => {
+          heartbeatIntervalId.current = setInterval(() => {
             if (socket.readyState === WebSocket.OPEN) {
               socket.send(JSON.stringify({ type: "ping" }));
             }
@@ -60,71 +90,79 @@ export function useWebSocket<T = unknown>(config: WebSocketConfig) {
       };
 
       socket.onmessage = (event) => {
-        let message;
+        if (unmountedRef.current) return;
+        let message: T;
         try {
           message = JSON.parse(event.data);
         } catch {
-          message = event.data;
+          message = event.data as T;
         }
         setState((prev) => ({ ...prev, lastMessage: message }));
       };
 
       socket.onclose = () => {
+        clearTimers();
+        if (unmountedRef.current) return;
         setState((prev) => ({ ...prev, readyState: socket.readyState }));
 
-        if (heartbeatTimeout.current) {
-          clearInterval(heartbeatTimeout.current);
-        }
-
-        // Attempt to reconnect
         if (reconnectAttempts.current < maxReconnectAttempts) {
-          reconnectAttempts.current++;
-          reconnectTimeout.current = setTimeout(connect, reconnectInterval);
+          reconnectAttempts.current += 1;
+          const backoff = Math.min(
+            reconnectInterval * 2 ** (reconnectAttempts.current - 1),
+            30000
+          );
+          reconnectTimeout.current = setTimeout(connect, backoff);
         }
       };
 
       socket.onerror = (error) => {
+        if (unmountedRef.current) return;
         setState((prev) => ({ ...prev, error, readyState: socket.readyState }));
       };
     } catch (error) {
       setState((prev) => ({ ...prev, error: error as Event }));
     }
-  };
+  }, [
+    clearTimers,
+    config.protocols,
+    config.url,
+    disconnect,
+    heartbeatInterval,
+    maxReconnectAttempts,
+    reconnectInterval,
+  ]);
 
-  const disconnect = () => {
-    if (state.socket) {
-      state.socket.close();
-    }
-    if (reconnectTimeout.current) {
-      clearTimeout(reconnectTimeout.current);
-    }
-    if (heartbeatTimeout.current) {
-      clearInterval(heartbeatTimeout.current);
-    }
-  };
-
-  const sendMessage = (message: unknown) => {
-    if (state.socket && state.readyState === WebSocket.OPEN) {
+  const sendMessage = useCallback((message: unknown) => {
+    const socket = socketRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) {
       const data =
         typeof message === "string" ? message : JSON.stringify(message);
-      state.socket.send(data);
+      socket.send(data);
       return true;
     }
     return false;
-  };
+  }, []);
 
   useEffect(() => {
+    unmountedRef.current = false;
     connect();
-    return disconnect;
-  }, [config.url]);
+    return () => {
+      unmountedRef.current = true;
+      disconnect();
+    };
+  }, [connect, disconnect]);
 
   return {
     ...state,
     connect,
     disconnect,
     sendMessage,
-    isConnecting: state.readyState === WebSocket.CONNECTING,
-    isConnected: state.readyState === WebSocket.OPEN,
-    isDisconnected: state.readyState === WebSocket.CLOSED,
+    isConnecting:
+      typeof WebSocket !== "undefined" &&
+      state.readyState === WebSocket.CONNECTING,
+    isConnected:
+      typeof WebSocket !== "undefined" && state.readyState === WebSocket.OPEN,
+    isDisconnected:
+      typeof WebSocket !== "undefined" && state.readyState === WebSocket.CLOSED,
   };
 }

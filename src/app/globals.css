@@ -47,6 +47,9 @@
     --sidebar-border: 220 13% 91%;
     --sidebar-accent: 220 14.3% 95.9%;
     --sidebar-accent-foreground: 220.9 39.3% 11%;
+
+    /* Motion timing tokens */
+    --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .dark {
@@ -108,6 +111,7 @@
       Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
     overflow-x: hidden;
     max-width: 100vw;
+    -webkit-tap-highlight-color: transparent;
   }
 
   html {
@@ -134,8 +138,37 @@
   }
 }
 
-@layer components {
+/* Smooth theme switch only while actively toggling theme */
+html.theme-transitioning body,
+html.theme-transitioning header,
+html.theme-transitioning aside,
+html.theme-transitioning main,
+html.theme-transitioning footer,
+html.theme-transitioning [data-theme-surface] {
+  transition: background-color 200ms var(--ease-smooth),
+    border-color 200ms var(--ease-smooth),
+    color 160ms var(--ease-smooth);
+}
 
+/* Lenis recommended base styles */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+  overflow: clip;
+}
+
+@layer components {
   /* DeFiLlama-inspired components */
   .gradient-bg {
     background: linear-gradient(135deg,
@@ -149,7 +182,7 @@
   }
 
   .card-hover {
-    @apply transition-all duration-200 hover:shadow-lg hover:shadow-primary/5 dark:hover:shadow-primary/10;
+    @apply transition-[transform,box-shadow,border-color] duration-200 hover:shadow-lg hover:shadow-primary/5 dark:hover:shadow-primary/10;
   }
 
   .price-positive {
@@ -166,6 +199,41 @@
 
   .animate-pulse-slow {
     animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  /* Tabular numerals for stable crypto columns and metrics */
+  .tabular-metrics {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+  }
+
+  /* Subtle price tick flashes without layout shift */
+  .price-flash-up {
+    animation: crypto-flash-up 700ms var(--ease-smooth);
+  }
+
+  .price-flash-down {
+    animation: crypto-flash-down 700ms var(--ease-smooth);
+  }
+
+  /* GPU-friendly row virtualization hint for large tables */
+  .table-row-perf {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 64px;
+  }
+
+  /* Subtle interactive card micro-elevation */
+  .interactive-card {
+    transition: transform 180ms var(--ease-smooth),
+      box-shadow 180ms var(--ease-smooth),
+      border-color 180ms var(--ease-smooth);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .interactive-card:hover {
+      transform: translateY(-1px);
+      border-color: hsl(var(--primary) / 0.35);
+    }
   }
 }
 
@@ -185,5 +253,129 @@
 
   .crypto-gray {
     @apply text-gray-600 dark:text-gray-400;
+  }
+
+  .scroll-touch {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+}
+
+/* Lightweight Radix UI entrance/exit animations without extra packages */
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ui-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ui-popover-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(2px) scale(0.97);
+  }
+}
+
+@keyframes ui-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes ui-dialog-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.96);
+  }
+}
+
+@keyframes crypto-flash-up {
+  0% {
+    background-color: rgba(34, 197, 94, 0.18);
+    color: rgb(34, 197, 94);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes crypto-flash-down {
+  0% {
+    background-color: rgba(239, 68, 68, 0.18);
+    color: rgb(239, 68, 68);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.ui-overlay-motion[data-state="open"] {
+  animation: ui-fade-in 200ms var(--ease-smooth) forwards;
+}
+
+.ui-overlay-motion[data-state="closed"] {
+  animation: ui-fade-out 160ms var(--ease-smooth) forwards;
+}
+
+.ui-dialog-motion[data-state="open"] {
+  animation: ui-dialog-in 240ms var(--ease-smooth) forwards;
+}
+
+.ui-dialog-motion[data-state="closed"] {
+  animation: ui-dialog-out 170ms var(--ease-smooth) forwards;
+}
+
+.ui-popover-motion[data-state="open"] {
+  animation: ui-popover-in 170ms var(--ease-smooth) forwards;
+}
+
+.ui-popover-motion[data-state="closed"] {
+  animation: ui-popover-out 130ms var(--ease-smooth) forwards;
+}
+
+/* Respect prefers-reduced-motion globally */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

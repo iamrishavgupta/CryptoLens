@@ -7,7 +7,19 @@ const RSS_FEEDS = [
   "https://bitcoinmagazine.com/.rss/full/",
 ];
 
-async function fetchRSS(url: string): Promise<any[]> {
+interface RawRssItem {
+  title?: string;
+  description?: string;
+  content?: string;
+  link?: string;
+  url?: string;
+  thumbnail?: string;
+  enclosure?: { link?: string };
+  pubDate?: string;
+  author?: string;
+}
+
+async function fetchRSS(url: string): Promise<RawRssItem[]> {
   try {
     const response = await fetch(
       `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(url)}&count=10`,
@@ -26,7 +38,7 @@ export async function GET() {
   try {
     const results = await Promise.allSettled(RSS_FEEDS.map(fetchRSS));
 
-    const allItems: any[] = [];
+    const allItems: RawRssItem[] = [];
     results.forEach((result) => {
       if (result.status === "fulfilled") {
         allItems.push(...result.value);
@@ -37,16 +49,19 @@ export async function GET() {
       return NextResponse.json({ success: false, error: "No articles fetched" }, { status: 500 });
     }
 
-    // Deduplicate by title
     const seen = new Set<string>();
     const unique = allItems.filter((item) => {
-      if (seen.has(item.title)) return false;
-      seen.add(item.title);
+      const title = item.title || "";
+      if (!title || seen.has(title)) return false;
+      seen.add(title);
       return true;
     });
 
     // Sort by date newest first
-    unique.sort((a, b) => new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime());
+    unique.sort(
+      (a, b) =>
+        new Date(b.pubDate || 0).getTime() - new Date(a.pubDate || 0).getTime()
+    );
 
     const articles = unique.map((item, index) => ({
       id: `${index}-${Date.now()}`,

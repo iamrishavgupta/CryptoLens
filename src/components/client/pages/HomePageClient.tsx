@@ -1,28 +1,23 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { TrendingCoins } from "@/components/market/TrendingCoins";
+import React, { useMemo } from "react";
+import {
+  TrendingCoins,
+  type TrendingCoinItem,
+} from "@/components/market/TrendingCoins";
 import { FeaturedNews } from "@/components/news/FeaturedNews";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { TrendingUp, Star, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { TrendingUp, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-
-interface MockTrendingCoin {
-  id: string;
-  symbol: string;
-  name: string;
-  image: string;
-  currentPrice: number;
-  priceChange24h: number;
-  priceChangePercentage24h: number;
-  marketCap: number;
-  volume24h: number;
-  sparkline: number[];
-  rank: number;
-}
+import { useMarketData, type CoinData } from "@/hooks/useMarketData";
+import {
+  LiveChangePercent,
+  useLivePriceStream,
+} from "@/components/market/LivePriceCells";
+import { ScrollReveal } from "@/components/motion/ScrollReveal";
 
 interface MockNewsArticle {
   id: string;
@@ -67,81 +62,175 @@ interface MockPortfolio {
 }
 
 interface HomePageClientProps {
-  trendingCoins: MockTrendingCoin[];
+  trendingCoins: TrendingCoinItem[];
+  initialMarketCoins?: CoinData[];
   newsArticles: MockNewsArticle[];
   portfolio: MockPortfolio;
 }
 
 export function HomePageClient({
   trendingCoins,
-  newsArticles,
+  initialMarketCoins = [],
 }: HomePageClientProps) {
-  const [topGainers, setTopGainers] = useState<any[]>([]);
-  const [topTrending, setTopTrending] = useState<any[]>([]);
+  useLivePriceStream(true);
 
-  useEffect(() => {
-    fetch("/api/market?per_page=100&page=1")
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.success) {
-          // Top 3 gainers (highest 24h % change)
-          const gainers = [...json.data]
-            .filter((c: any) => c.priceChangePercentage24h != null)
-            .sort((a: any, b: any) => b.priceChangePercentage24h - a.priceChangePercentage24h)
-            .slice(0, 3);
-          setTopGainers(gainers);
+  const { coins: marketCoins, isLoading: isMarketLoading } = useMarketData(
+    { perPage: 100, page: 1 },
+    initialMarketCoins
+  );
 
-          // Top 3 trending by volume
-          const trending = [...json.data]
-            .filter((c: any) => c.totalVolume != null)
-            .sort((a: any, b: any) => b.totalVolume - a.totalVolume)
-            .slice(0, 3);
-          setTopTrending(trending);
-        }
-      })
-      .catch(() => {});
-  }, []);
+  const { topTrending, topGainers, resolvedTrendingCoins } = useMemo(() => {
+    const source = marketCoins.length > 0 ? marketCoins : initialMarketCoins;
+    const gainers = [...source]
+      .filter((c) => c.priceChangePercentage24h != null)
+      .sort((a, b) => b.priceChangePercentage24h - a.priceChangePercentage24h)
+      .slice(0, 3);
 
-  const formatPrice = (price: number) => {
-    if (price >= 1000) return `$${price.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
-    if (price >= 1) return `$${price.toFixed(2)}`;
-    return `$${price.toFixed(4)}`;
-  };
+    const trendingByVolume = [...source]
+      .filter((c) => c.totalVolume != null)
+      .sort((a, b) => b.totalVolume - a.totalVolume)
+      .slice(0, 3);
+
+    const tableCoins: TrendingCoinItem[] =
+      trendingCoins.length > 0
+        ? trendingCoins
+        : source.slice(0, 10).map((coin) => ({
+            id: coin.id,
+            symbol: coin.symbol,
+            name: coin.name,
+            image: coin.image,
+            currentPrice: coin.currentPrice,
+            priceChange24h: coin.priceChange24h,
+            priceChangePercentage24h: coin.priceChangePercentage24h,
+            marketCap: coin.marketCap,
+            volume24h: coin.totalVolume,
+            sparkline: [],
+            rank: coin.marketCapRank,
+          }));
+
+    return {
+      topTrending: trendingByVolume,
+      topGainers: gainers,
+      resolvedTrendingCoins: tableCoins,
+    };
+  }, [initialMarketCoins, marketCoins, trendingCoins]);
 
   return (
     <>
       {/* Hero Section with Trending & Hot Lists */}
-      <section className="mb-8">
-        <div className="flex flex-col lg:flex-row gap-4 mb-6">
-          {/* Trending by Volume */}
-          <Card className="flex-1 rounded-none border-x-0 shadow-none sm:rounded-lg sm:border sm:shadow-sm">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base md:text-lg">
-                <TrendingUp className="h-4 w-4 md:h-5 md:w-5 text-green-500" />
-                🔥 Trending
-                <Link href="/market" className="ml-auto">
-                  <Button variant="ghost" size="sm" className="text-xs text-muted-foreground">
-                    View more
-                  </Button>
-                </Link>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-0">
-              <div className="grid grid-cols-1 gap-2">
-                {topTrending.length === 0
-                  ? [1, 2, 3].map((i) => (
-                      <div key={i} className="flex items-center gap-2 p-2 rounded-lg">
-                        <div className="w-4 h-4 bg-muted rounded animate-pulse" />
-                        <div className="flex-1 h-4 bg-muted rounded animate-pulse" />
-                        <div className="w-12 h-4 bg-muted rounded animate-pulse" />
-                      </div>
-                    ))
-                  : topTrending.map((coin, index) => {
-                      const isPos = coin.priceChangePercentage24h >= 0;
-                      return (
+      <ScrollReveal className="mb-8" staggerSelector=".hero-card">
+        <section>
+          <div className="flex flex-col lg:flex-row gap-4 mb-6">
+            {/* Trending by Volume */}
+            <Card className="hero-card interactive-card flex-1 rounded-none border-x-0 shadow-none sm:rounded-lg sm:border sm:shadow-sm">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base md:text-lg">
+                  <TrendingUp className="h-4 w-4 md:h-5 md:w-5 text-green-500" />
+                  🔥 Trending
+                  <Link href="/market" className="ml-auto">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-xs text-muted-foreground"
+                    >
+                      View more
+                    </Button>
+                  </Link>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <div className="grid grid-cols-1 gap-2">
+                  {topTrending.length === 0
+                    ? [1, 2, 3].map((i) => (
+                        <div
+                          key={i}
+                          className="flex items-center gap-2 p-2 rounded-lg"
+                        >
+                          <div className="w-4 h-4 bg-muted rounded animate-pulse" />
+                          <div className="flex-1 h-4 bg-muted rounded animate-pulse" />
+                          <div className="w-12 h-4 bg-muted rounded animate-pulse" />
+                        </div>
+                      ))
+                    : topTrending.map((coin, index) => {
+                        const isPos = coin.priceChangePercentage24h >= 0;
+                        return (
+                          <Link key={coin.id} href={`/coin/${coin.id}`}>
+                            <div className="flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 cursor-pointer transition-colors duration-150">
+                              <span className="tabular-metrics text-sm font-medium text-muted-foreground w-4 text-center">
+                                {index + 1}
+                              </span>
+                              <Image
+                                src={coin.image}
+                                alt={coin.name}
+                                width={20}
+                                height={20}
+                                className="rounded-full"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <div className="text-sm font-medium truncate">
+                                  {coin.name}
+                                </div>
+                                <div className="text-xs text-muted-foreground uppercase">
+                                  {coin.symbol}
+                                </div>
+                              </div>
+                              <Badge
+                                variant="outline"
+                                className={`text-xs gap-1 ${
+                                  isPos
+                                    ? "text-green-500 border-green-500"
+                                    : "text-red-500 border-red-500"
+                                }`}
+                              >
+                                <LiveChangePercent
+                                  symbol={coin.symbol}
+                                  basePrice={coin.currentPrice}
+                                  baseChangePct={coin.priceChangePercentage24h}
+                                  iconClassName="h-3 w-3"
+                                />
+                              </Badge>
+                            </div>
+                          </Link>
+                        );
+                      })}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Hot — Top Gainers */}
+            <Card className="hero-card interactive-card flex-1 rounded-none border-x-0 shadow-none sm:rounded-lg sm:border sm:shadow-sm">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base md:text-lg">
+                  <Star className="h-4 w-4 md:h-5 md:w-5 text-yellow-500" />
+                  ⭐ Hot
+                  <Link href="/market" className="ml-auto">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-xs text-muted-foreground"
+                    >
+                      View more
+                    </Button>
+                  </Link>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <div className="grid grid-cols-1 gap-2">
+                  {topGainers.length === 0
+                    ? [1, 2, 3].map((i) => (
+                        <div
+                          key={i}
+                          className="flex items-center gap-2 p-2 rounded-lg"
+                        >
+                          <div className="w-4 h-4 bg-muted rounded animate-pulse" />
+                          <div className="flex-1 h-4 bg-muted rounded animate-pulse" />
+                          <div className="w-12 h-4 bg-muted rounded animate-pulse" />
+                        </div>
+                      ))
+                    : topGainers.map((coin, index) => (
                         <Link key={coin.id} href={`/coin/${coin.id}`}>
-                          <div className="flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 cursor-pointer transition-colors">
-                            <span className="text-sm font-medium text-muted-foreground w-4 text-center">
+                          <div className="flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 cursor-pointer transition-colors duration-150">
+                            <span className="tabular-metrics text-sm font-medium text-muted-foreground w-4 text-center">
                               {index + 1}
                             </span>
                             <Image
@@ -152,84 +241,43 @@ export function HomePageClient({
                               className="rounded-full"
                             />
                             <div className="flex-1 min-w-0">
-                              <div className="text-sm font-medium truncate">{coin.name}</div>
-                              <div className="text-xs text-muted-foreground uppercase">{coin.symbol}</div>
+                              <div className="text-sm font-medium truncate">
+                                {coin.name}
+                              </div>
+                              <div className="text-xs text-muted-foreground uppercase">
+                                {coin.symbol}
+                              </div>
                             </div>
                             <Badge
                               variant="outline"
-                              className={`text-xs gap-1 ${isPos ? "text-green-500 border-green-500" : "text-red-500 border-red-500"}`}
+                              className="text-xs text-green-500 border-green-500 gap-1"
                             >
-                              {isPos ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
-                              {Math.abs(coin.priceChangePercentage24h).toFixed(1)}%
+                              <LiveChangePercent
+                                symbol={coin.symbol}
+                                basePrice={coin.currentPrice}
+                                baseChangePct={coin.priceChangePercentage24h}
+                                iconClassName="h-3 w-3"
+                              />
                             </Badge>
                           </div>
                         </Link>
-                      );
-                    })}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Hot — Top Gainers */}
-          <Card className="flex-1 rounded-none border-x-0 shadow-none sm:rounded-lg sm:border sm:shadow-sm">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base md:text-lg">
-                <Star className="h-4 w-4 md:h-5 md:w-5 text-yellow-500" />
-                ⭐ Hot
-                <Link href="/market" className="ml-auto">
-                  <Button variant="ghost" size="sm" className="text-xs text-muted-foreground">
-                    View more
-                  </Button>
-                </Link>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-0">
-              <div className="grid grid-cols-1 gap-2">
-                {topGainers.length === 0
-                  ? [1, 2, 3].map((i) => (
-                      <div key={i} className="flex items-center gap-2 p-2 rounded-lg">
-                        <div className="w-4 h-4 bg-muted rounded animate-pulse" />
-                        <div className="flex-1 h-4 bg-muted rounded animate-pulse" />
-                        <div className="w-12 h-4 bg-muted rounded animate-pulse" />
-                      </div>
-                    ))
-                  : topGainers.map((coin, index) => (
-                      <Link key={coin.id} href={`/coin/${coin.id}`}>
-                        <div className="flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 cursor-pointer transition-colors">
-                          <span className="text-sm font-medium text-muted-foreground w-4 text-center">
-                            {index + 1}
-                          </span>
-                          <Image
-                            src={coin.image}
-                            alt={coin.name}
-                            width={20}
-                            height={20}
-                            className="rounded-full"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <div className="text-sm font-medium truncate">{coin.name}</div>
-                            <div className="text-xs text-muted-foreground uppercase">{coin.symbol}</div>
-                          </div>
-                          <Badge variant="outline" className="text-xs text-green-500 border-green-500 gap-1">
-                            <ArrowUpRight className="h-3 w-3" />
-                            {coin.priceChangePercentage24h.toFixed(1)}%
-                          </Badge>
-                        </div>
-                      </Link>
-                    ))}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </section>
+                      ))}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </section>
+      </ScrollReveal>
 
       {/* Main Content */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Trending Coins List */}
         <div className="lg:col-span-2">
           <TrendingCoins
-            coins={trendingCoins}
-            isLoading={trendingCoins.length === 0}
+            coins={resolvedTrendingCoins}
+            isLoading={
+              resolvedTrendingCoins.length === 0 && isMarketLoading
+            }
           />
         </div>
 

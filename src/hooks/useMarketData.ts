@@ -1,7 +1,11 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+} from "@tanstack/react-query";
 
 interface MarketDataParams {
   page?: number;
@@ -12,7 +16,7 @@ interface MarketDataParams {
   priceChangePercentage?: string;
 }
 
-interface CoinData {
+export interface CoinData {
   id: string;
   symbol: string;
   name: string;
@@ -36,7 +40,7 @@ interface CoinData {
   lastUpdated: string;
 }
 
-interface GlobalMarketData {
+export interface GlobalMarketData {
   totalMarketCap: number;
   totalVolume: number;
   marketCapChange24h: number;
@@ -81,9 +85,9 @@ interface GlobalMarketResponse {
   };
 }
 
-// Fetch market data
-async function fetchMarketData(
-  params: MarketDataParams
+export async function fetchMarketData(
+  params: MarketDataParams,
+  signal?: AbortSignal
 ): Promise<MarketResponse> {
   const searchParams = new URLSearchParams({
     page: (params.page || 1).toString(),
@@ -94,7 +98,7 @@ async function fetchMarketData(
     price_change_percentage: params.priceChangePercentage || "24h",
   });
 
-  const response = await fetch(`/api/market?${searchParams}`);
+  const response = await fetch(`/api/market?${searchParams}`, { signal });
 
   if (!response.ok) {
     throw new Error(`Failed to fetch market data: ${response.status}`);
@@ -109,11 +113,13 @@ async function fetchMarketData(
   return data;
 }
 
-// Fetch global market data
-async function fetchGlobalMarketData(
-  currency = "usd"
+export async function fetchGlobalMarketData(
+  currency = "usd",
+  signal?: AbortSignal
 ): Promise<GlobalMarketResponse> {
-  const response = await fetch(`/api/market/global?currency=${currency}`);
+  const response = await fetch(`/api/market/global?currency=${currency}`, {
+    signal,
+  });
 
   if (!response.ok) {
     throw new Error(`Failed to fetch global market data: ${response.status}`);
@@ -128,14 +134,48 @@ async function fetchGlobalMarketData(
   return data;
 }
 
-// Hook for fetching market data with pagination
-export function useMarketData(params: MarketDataParams = {}) {
-  const { data, error, isLoading, isError, refetch } = useQuery({
-    queryKey: ["marketData", params],
-    queryFn: () => fetchMarketData(params),
-    staleTime: 60 * 1000, // 1 minute
-    refetchInterval: 60 * 1000, // Refetch every minute
+export function useMarketData(
+  params: MarketDataParams = {},
+  initialCoins?: CoinData[]
+) {
+  const normalized = {
+    page: params.page || 1,
+    perPage: params.perPage || 100,
+    currency: params.currency || "usd",
+    order: params.order || "market_cap_desc",
+    sparkline: params.sparkline || false,
+    priceChangePercentage: params.priceChangePercentage || "24h",
+  };
+
+  const hasInitial = Boolean(initialCoins && initialCoins.length > 0);
+
+  const { data, error, isLoading, isFetching, isError, refetch } = useQuery({
+    queryKey: ["marketData", normalized],
+    queryFn: ({ signal }) => fetchMarketData(normalized, signal),
+    staleTime: 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchInterval: 60 * 1000,
     refetchIntervalInBackground: false,
+    placeholderData: keepPreviousData,
+    ...(hasInitial
+      ? {
+          initialData: {
+            success: true,
+            data: initialCoins as CoinData[],
+            pagination: {
+              page: normalized.page,
+              perPage: normalized.perPage,
+              total: initialCoins!.length,
+            },
+            metadata: {
+              currency: normalized.currency,
+              order: normalized.order,
+              lastUpdated: new Date().toISOString(),
+            },
+          },
+          initialDataUpdatedAt: Date.now() - 10_000,
+        }
+      : {}),
   });
 
   return {
@@ -143,13 +183,13 @@ export function useMarketData(params: MarketDataParams = {}) {
     pagination: data?.pagination,
     metadata: data?.metadata,
     isLoading,
+    isFetching,
     isError,
     error,
     refetch,
   };
 }
 
-// Hook for infinite scrolling market data
 export function useInfiniteMarketData(params: MarketDataParams = {}) {
   const {
     data,
@@ -163,7 +203,8 @@ export function useInfiniteMarketData(params: MarketDataParams = {}) {
     refetch,
   } = useInfiniteQuery({
     queryKey: ["infiniteMarketData", params],
-    queryFn: ({ pageParam }) => fetchMarketData({ ...params, page: pageParam }),
+    queryFn: ({ pageParam, signal }) =>
+      fetchMarketData({ ...params, page: pageParam }, signal),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => {
       if (
@@ -174,10 +215,9 @@ export function useInfiniteMarketData(params: MarketDataParams = {}) {
       }
       return lastPage.pagination.page + 1;
     },
-    staleTime: 60 * 1000, // 1 minute
+    staleTime: 60 * 1000,
   });
 
-  // Flatten all pages into a single array
   const coins = data?.pages.flatMap((page) => page.data) || [];
 
   return {
@@ -193,27 +233,70 @@ export function useInfiniteMarketData(params: MarketDataParams = {}) {
   };
 }
 
-// Hook for global market data
-export function useGlobalMarketData(currency = "usd") {
-  const { data, error, isLoading, isError, refetch } = useQuery({
+export function useGlobalMarketData(
+  currency = "usd",
+  initialGlobal?: Partial<Omit<GlobalMarketData, "fearGreedIndex">> & {
+    fearGreedIndex?: {
+      value: number;
+      classification: string;
+      timestamp?: string;
+    };
+  }
+) {
+  const hasValidInitial = Boolean(
+    initialGlobal && initialGlobal.totalMarketCap && initialGlobal.totalMarketCap > 0
+  );
+
+  const { data, error, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ["globalMarketData", currency],
-    queryFn: () => fetchGlobalMarketData(currency),
-    staleTime: 5 * 60 * 1000, // 5 minutes
-    refetchInterval: 5 * 60 * 1000, // Refetch every 5 minutes
+    queryFn: ({ signal }) => fetchGlobalMarketData(currency, signal),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
     refetchIntervalInBackground: false,
+    placeholderData: keepPreviousData,
+    ...(hasValidInitial
+      ? {
+          initialData: {
+            success: true,
+            data: {
+              activeCryptocurrencies: 0,
+              markets: 0,
+              altcoinDominance: 0,
+              volumeToMarketCapRatio: 0,
+              marketCapPercentage: {},
+              lastUpdated: new Date().toISOString(),
+              ...initialGlobal,
+              fearGreedIndex: {
+                timestamp: new Date().toISOString(),
+                value: initialGlobal?.fearGreedIndex?.value ?? 50,
+                classification:
+                  initialGlobal?.fearGreedIndex?.classification ?? "Neutral",
+              },
+            } as GlobalMarketData,
+            metadata: {
+              currency,
+              source: "coingecko",
+              cacheTime: 300,
+              lastUpdated: new Date().toISOString(),
+            },
+          },
+          initialDataUpdatedAt: Date.now() - 10_000,
+        }
+      : {}),
   });
 
   return {
     globalData: data?.data,
     metadata: data?.metadata,
     isLoading,
+    isFetching,
     isError,
     error,
     refetch,
   };
 }
 
-// Hook for searching coins
 export function useCoinSearch() {
   const [searchResults, setSearchResults] = useState<CoinData[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -230,13 +313,12 @@ export function useCoinSearch() {
       setSearchError(null);
 
       try {
-        // For now, search through the first 250 coins
-        // In a real app, you'd have a dedicated search endpoint
         const response = await fetchMarketData({ perPage: 250 });
+        const q = query.toLowerCase();
         const filtered = response.data.filter(
           (coin) =>
-            coin.name.toLowerCase().includes(query.toLowerCase()) ||
-            coin.symbol.toLowerCase().includes(query.toLowerCase())
+            coin.name.toLowerCase().includes(q) ||
+            coin.symbol.toLowerCase().includes(q)
         );
 
         setSearchResults(filtered);
@@ -268,47 +350,10 @@ export function useCoinSearch() {
   };
 }
 
-// Hook for real-time price updates (WebSocket simulation)
-export function useRealTimePrices(coinIds: string[]) {
-  const [prices, setPrices] = useState<Record<string, number>>({});
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-
-  useEffect(() => {
-    if (coinIds.length === 0) return;
-
-    // Simulate real-time price updates
-    const interval = setInterval(() => {
-      setPrices((prevPrices) => {
-        const newPrices = { ...prevPrices };
-
-        coinIds.forEach((coinId) => {
-          const currentPrice = newPrices[coinId] || 100; // Default price
-          // Simulate price movement (-2% to +2%)
-          const change = (Math.random() - 0.5) * 0.04;
-          newPrices[coinId] = currentPrice * (1 + change);
-        });
-
-        return newPrices;
-      });
-
-      setLastUpdated(new Date());
-    }, 3000); // Update every 3 seconds
-
-    return () => clearInterval(interval);
-  }, [coinIds]);
-
-  return {
-    prices,
-    lastUpdated,
-  };
-}
-
-// Hook for favorite coins
 export function useFavoriteCoins() {
   const [favorites, setFavorites] = useState<string[]>([]);
 
   useEffect(() => {
-    // Load favorites from localStorage
     const saved = localStorage.getItem("favorite-coins");
     if (saved) {
       try {
@@ -348,9 +393,7 @@ export function useFavoriteCoins() {
   );
 
   const isFavorite = useCallback(
-    (coinId: string) => {
-      return favorites.includes(coinId);
-    },
+    (coinId: string) => favorites.includes(coinId),
     [favorites]
   );
 

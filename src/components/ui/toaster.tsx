@@ -7,6 +7,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       className="toaster group"
+      position="bottom-right"
+      visibleToasts={4}
+      duration={3500}
       toastOptions={{
         classNames: {
           toast:

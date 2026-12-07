@@ -1,5 +1,6 @@
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { ReactNode } from "react";
+import { MOTION_EASE, MOTION_DURATION } from "@/lib/motion-tokens";
 
 interface FadeInProps {
   children: ReactNode;
@@ -13,9 +14,9 @@ interface FadeInProps {
 export const FadeIn = ({
   children,
   delay = 0,
-  duration = 0.5,
+  duration = MOTION_DURATION.card,
   direction = "up",
-  distance = 20,
+  distance = 10,
   className = "",
 }: FadeInProps) => {
   const directions = {
@@ -39,7 +40,7 @@ export const FadeIn = ({
       transition={{
         duration,
         delay,
-        ease: "easeOut",
+        ease: MOTION_EASE,
       }}
       className={className}
     >
@@ -59,15 +60,15 @@ interface SlideInProps {
 export const SlideIn = ({
   children,
   delay = 0,
-  duration = 0.6,
+  duration = MOTION_DURATION.card,
   direction = "left",
   className = "",
 }: SlideInProps) => {
   const variants = {
     hidden: {
       opacity: 0,
-      x: direction === "left" ? -100 : direction === "right" ? 100 : 0,
-      y: direction === "up" ? -100 : direction === "down" ? 100 : 0,
+      x: direction === "left" ? -16 : direction === "right" ? 16 : 0,
+      y: direction === "up" ? -16 : direction === "down" ? 16 : 0,
     },
     visible: {
       opacity: 1,
@@ -84,9 +85,7 @@ export const SlideIn = ({
       transition={{
         duration,
         delay,
-        type: "spring",
-        stiffness: 100,
-        damping: 15,
+        ease: MOTION_EASE,
       }}
       className={className}
     >
@@ -106,8 +105,8 @@ interface ScaleInProps {
 export const ScaleIn = ({
   children,
   delay = 0,
-  duration = 0.5,
-  scale = 0.8,
+  duration = MOTION_DURATION.modal,
+  scale = 0.96,
   className = "",
 }: ScaleInProps) => {
   return (
@@ -123,7 +122,7 @@ export const ScaleIn = ({
       transition={{
         duration,
         delay,
-        ease: "easeOut",
+        ease: MOTION_EASE,
       }}
       className={className}
     >
@@ -140,7 +139,7 @@ interface StaggerProps {
 
 export const Stagger = ({
   children,
-  staggerDelay = 0.1,
+  staggerDelay = MOTION_DURATION.stagger,
   className = "",
 }: StaggerProps) => {
   return (
@@ -155,23 +154,21 @@ export const Stagger = ({
 };
 
 export const pageTransition = {
-  initial: { opacity: 0, y: 20 },
+  initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -20 },
-  transition: { duration: 0.3, ease: "easeInOut" },
+  exit: { opacity: 0, y: -6 },
+  transition: { duration: MOTION_DURATION.page, ease: MOTION_EASE },
 };
 
 export const cardHover = {
   hover: {
-    scale: 1.02,
-    boxShadow:
-      "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)",
-    transition: { duration: 0.2 },
+    y: -2,
+    transition: { duration: MOTION_DURATION.hover, ease: MOTION_EASE },
   },
 };
 
 export const buttonHover = {
-  hover: { scale: 1.05 },
-  tap: { scale: 0.95 },
-  transition: { type: "spring", stiffness: 400, damping: 17 },
+  hover: { scale: 1.015 },
+  tap: { scale: 0.98 },
+  transition: { duration: MOTION_DURATION.press, ease: MOTION_EASE },
 };

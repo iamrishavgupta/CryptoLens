@@ -36,7 +36,6 @@ interface TransactionButtonProps {
 }
 
 export function TransactionButton({
-  type = "send",
   tokenSymbol,
   onSuccess,
   onError,

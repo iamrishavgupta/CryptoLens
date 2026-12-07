@@ -54,7 +54,7 @@ async function getCoinData(id: string) {
         sparkline_7d: {
           price: Array.from(
             { length: 168 },
-            (_, i) => 43000 + Math.sin(i / 10) * 2000 + Math.random() * 1000
+            (_, i) => 43000 + Math.sin(i / 10) * 2000 + Math.cos(i / 4) * 450
           ),
         },
       },

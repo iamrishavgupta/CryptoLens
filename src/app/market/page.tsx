@@ -1,51 +1,49 @@
 import { MarketPageClient } from "@/components/client/pages/MarketPageClient";
+import {
+  fetchGlobalMarketDataServer,
+  fetchMarketCoinsServer,
+  type MarketCoin,
+} from "@/lib/market-server";
 export const dynamic = "force-dynamic";
 
-async function getGlobalData() {
-  try {
-    const baseUrl =
-      process.env.NEXT_PUBLIC_APP_URL ||
-      `https://${process.env.VERCEL_URL}`;
+async function getInitialMarketData() {
+  const [globalResult, coinsResult] = await Promise.allSettled([
+    fetchGlobalMarketDataServer("usd"),
+    fetchMarketCoinsServer(1, 100, "usd", "market_cap_desc"),
+  ]);
 
-    const res = await fetch(
-      `${baseUrl}/api/market/global`,
-      { next: { revalidate: 300 } }
-    );
+  const globalData =
+    globalResult.status === "fulfilled"
+      ? {
+          totalMarketCap: globalResult.value.totalMarketCap,
+          totalVolume: globalResult.value.totalVolume,
+          marketCapChange24h: globalResult.value.marketCapChange24h,
+          bitcoinDominance: globalResult.value.bitcoinDominance,
+          ethereumDominance: globalResult.value.ethereumDominance,
+          fearGreedIndex: {
+            value: globalResult.value.fearGreedIndex.value,
+            classification: globalResult.value.fearGreedIndex.classification,
+          },
+        }
+      : {
+          totalMarketCap: 0,
+          totalVolume: 0,
+          marketCapChange24h: 0,
+          bitcoinDominance: 0,
+          ethereumDominance: 0,
+          fearGreedIndex: {
+            value: 0,
+            classification: "N/A",
+          },
+        };
 
-    const json = await res.json();
+  const initialCoins: MarketCoin[] =
+    coinsResult.status === "fulfilled" ? coinsResult.value : [];
 
-    if (json.success) {
-      return {
-        totalMarketCap: json.data.totalMarketCap,
-        totalVolume: json.data.totalVolume,
-        marketCapChange24h: json.data.marketCapChange24h,
-        bitcoinDominance: json.data.bitcoinDominance,
-        ethereumDominance: json.data.ethereumDominance,
-        fearGreedIndex: {
-          value: json.data.fearGreedIndex.value,
-          classification: json.data.fearGreedIndex.classification,
-        },
-      };
-    }
-  } catch (e) {
-    console.error("Failed to fetch global data:", e);
-  }
-
-  // Fallback
-  return {
-    totalMarketCap: 0,
-    totalVolume: 0,
-    marketCapChange24h: 0,
-    bitcoinDominance: 0,
-    ethereumDominance: 0,
-    fearGreedIndex: {
-      value: 0,
-      classification: "N/A",
-    },
-  };
+  return { globalData, initialCoins };
 }
 
 export default async function MarketPage() {
-  const globalData = await getGlobalData();
-  return <MarketPageClient globalData={globalData} />;
+  const { globalData, initialCoins } = await getInitialMarketData();
+  return <MarketPageClient globalData={globalData} initialCoins={initialCoins} />;
 }

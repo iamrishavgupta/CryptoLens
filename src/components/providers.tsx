@@ -1,22 +1,24 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MotionConfig } from "motion/react";
 import { ThemeProvider } from "@/components/theme-provider";
 import { WagmiProvider } from "wagmi";
 import { ConnectKitProvider } from "connectkit";
 import { wagmiConfig } from "@/lib/wagmi";
 import { useAuthStore } from "@/store/authStore";
+import { SmoothScrollProvider } from "@/components/motion/SmoothScrollProvider";
 
-// Create QueryClient with memoization to prevent recreation
 const createQueryClient = () =>
   new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 5 * 60 * 1000, // 5 minutes
-        gcTime: 10 * 60 * 1000, // 10 minutes
-        retry: 3,
-        retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
+        staleTime: 2 * 60 * 1000,
+        gcTime: 10 * 60 * 1000,
+        refetchOnWindowFocus: false,
+        retry: 2,
+        retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 15000),
       },
       mutations: {
         retry: 1,
@@ -25,7 +27,7 @@ const createQueryClient = () =>
   });
 
 function AuthInitializer() {
-  const { initializeAuth } = useAuthStore();
+  const initializeAuth = useAuthStore((s) => s.initializeAuth);
 
   useEffect(() => {
     initializeAuth();
@@ -39,24 +41,7 @@ interface ProvidersProps {
 }
 
 export function Providers({ children }: ProvidersProps) {
-  // Memoize QueryClient to prevent recreation on re-renders
-  const queryClient = useMemo(() => createQueryClient(), []);
-
-  // Track if providers are already initialized to prevent multiple instances
-  const isInitialized = useRef(false);
-
-  useEffect(() => {
-    if (isInitialized.current) {
-      console.warn("Providers already initialized, skipping re-initialization");
-      return;
-    }
-    isInitialized.current = true;
-
-    // Cleanup on unmount
-    return () => {
-      isInitialized.current = false;
-    };
-  }, []);
+  const [queryClient] = useState(createQueryClient);
 
   return (
     <ThemeProvider
@@ -65,22 +50,24 @@ export function Providers({ children }: ProvidersProps) {
       enableSystem
       disableTransitionOnChange
     >
-      <WagmiProvider config={wagmiConfig}>
-        <QueryClientProvider client={queryClient}>
-          <ConnectKitProvider
-            theme="auto"
-            mode="auto"
-            options={{
-              initialChainId: 1,
-              enforceSupportedChains: true,
-              disclaimer: undefined,
-            }}
-          >
-            <AuthInitializer />
-            {children}
-          </ConnectKitProvider>
-        </QueryClientProvider>
-      </WagmiProvider>
+      <MotionConfig reducedMotion="user">
+        <WagmiProvider config={wagmiConfig}>
+          <QueryClientProvider client={queryClient}>
+            <ConnectKitProvider
+              theme="auto"
+              mode="auto"
+              options={{
+                initialChainId: 1,
+                enforceSupportedChains: true,
+                disclaimer: undefined,
+              }}
+            >
+              <AuthInitializer />
+              <SmoothScrollProvider>{children}</SmoothScrollProvider>
+            </ConnectKitProvider>
+          </QueryClientProvider>
+        </WagmiProvider>
+      </MotionConfig>
     </ThemeProvider>
   );
 }

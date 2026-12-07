@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import Sidebar from "@/components/layout/Sidebar";
+import { PageTransition } from "@/components/motion/PageTransition";
 
 // Mock transaction data
 const mockTransactions = [
@@ -188,11 +189,13 @@ export default function TransactionsPageClient() {
         isMobileMenuOpen={sidebarOpen}
         setIsMobileMenuOpen={setSidebarOpen}
       />
-      <div className="container mx-auto px-4">
+      <div className="container mx-auto px-0 sm:px-4">
         <div className="w-full max-w-[1536px] mx-auto flex">
           <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-          <div className="container mx-auto py-6 space-y-6">
-            <div className="flex justify-between items-center">
+          <main className="flex-1 min-w-0 overflow-x-hidden px-3 py-3 sm:p-5">
+            <PageTransition>
+              <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
               <div>
                 <h1 className="text-3xl font-bold">Transaction History</h1>
                 <p className="text-muted-foreground">
@@ -524,6 +527,8 @@ export default function TransactionsPageClient() {
               </CardContent>
             </Card>
           </div>
+            </PageTransition>
+          </main>
         </div>
       </div>
     </div>

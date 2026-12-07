@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BookOpen, Clock, Star, Search, Play, Users, ExternalLink } from "lucide-react";
+import { PageTransition } from "@/components/motion/PageTransition";
 
 const courses = [
   {
@@ -277,10 +278,10 @@ export default function EducationPageClient() {
         isMobileMenuOpen={sidebarOpen}
         setIsMobileMenuOpen={setSidebarOpen}
       />
-      <div className="flex container mx-auto px-4">
+      <div className="flex container mx-auto px-0 sm:px-4">
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-        <main className="flex-1 min-w-0">
-          <div className="container mx-auto px-4 py-5">
+        <main className="flex-1 min-w-0 overflow-x-hidden px-3 py-3 sm:p-5">
+          <PageTransition>
             <div className="space-y-8">
 
               {/* Header */}
@@ -332,7 +333,7 @@ export default function EducationPageClient() {
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                       {filteredCourses.map((course) => (
-                        <Card key={course.id} className="overflow-hidden hover:shadow-lg transition-shadow">
+                        <Card key={course.id} className="interactive-card overflow-hidden hover:shadow-lg transition-[transform,box-shadow,border-color]">
                           <button
                             type="button"
                             aria-label={`Open ${course.title}`}
@@ -399,7 +400,7 @@ export default function EducationPageClient() {
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                       {filteredArticles.map((article) => (
-                        <Card key={article.id} className="hover:shadow-lg transition-shadow">
+                        <Card key={article.id} className="interactive-card hover:shadow-lg transition-[transform,box-shadow,border-color]">
                           <CardHeader>
                             <div className="flex items-center justify-between">
                               <Badge variant="outline">{article.category}</Badge>
@@ -462,7 +463,7 @@ export default function EducationPageClient() {
 
               </Tabs>
             </div>
-          </div>
+          </PageTransition>
         </main>
       </div>
     </div>

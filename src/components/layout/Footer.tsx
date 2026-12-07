@@ -4,7 +4,6 @@ import React from "react";
 import Link from "next/link";
 import { TrendingUp, Twitter, Github, Linkedin, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 export const Footer: React.FC = () => {
   const currentYear = new Date().getFullYear();
@@ -13,39 +12,39 @@ export const Footer: React.FC = () => {
     {
       title: "Product",
       links: [
-        { label: "Markets", href: "/markets" },
-        { label: "Portfolio", href: "/portfolio" },
-        { label: "DeFi", href: "/defi" },
-        { label: "NFTs", href: "/nft" },
-        { label: "Analytics", href: "/analytics" },
+        { label: "Markets", href: "/market", prefetch: true },
+        { label: "Portfolio", href: "/portfolio", prefetch: false },
+        { label: "DeFi", href: "/defi", prefetch: true },
+        { label: "NFTs", href: "/nft", prefetch: true },
+        { label: "Analytics", href: "/analytics", prefetch: true },
       ],
     },
     {
       title: "Resources",
       links: [
-        { label: "Blog", href: "/blog" },
-        { label: "News", href: "/news" },
-        { label: "Help Center", href: "/help" },
-        { label: "API Docs", href: "/api-docs" },
-        { label: "Status", href: "/status" },
+        { label: "Blog", href: "/blog", prefetch: false },
+        { label: "News", href: "/news", prefetch: true },
+        { label: "Help Center", href: "/help", prefetch: false },
+        { label: "API Docs", href: "/api-docs", prefetch: false },
+        { label: "Status", href: "/status", prefetch: false },
       ],
     },
     {
       title: "Company",
       links: [
-        { label: "About", href: "/about" },
-        { label: "Careers", href: "/careers" },
-        { label: "Press", href: "/press" },
-        { label: "Contact", href: "/contact" },
+        { label: "About", href: "/about", prefetch: false },
+        { label: "Careers", href: "/careers", prefetch: false },
+        { label: "Press", href: "/press", prefetch: false },
+        { label: "Contact", href: "/contact", prefetch: false },
       ],
     },
     {
       title: "Legal",
       links: [
-        { label: "Privacy Policy", href: "/privacy" },
-        { label: "Terms of Service", href: "/terms" },
-        { label: "Cookie Policy", href: "/cookies" },
-        { label: "Disclaimer", href: "/disclaimer" },
+        { label: "Privacy Policy", href: "/privacy", prefetch: false },
+        { label: "Terms of Service", href: "/terms", prefetch: false },
+        { label: "Cookie Policy", href: "/cookies", prefetch: false },
+        { label: "Disclaimer", href: "/disclaimer", prefetch: false },
       ],
     },
   ];
@@ -88,6 +87,7 @@ export const Footer: React.FC = () => {
                     href={social.href}
                     target="_blank"
                     rel="noopener noreferrer"
+                    prefetch={false}
                   >
                     <social.icon className="h-4 w-4" />
                     <span className="sr-only">{social.label}</span>
@@ -106,6 +106,7 @@ export const Footer: React.FC = () => {
                   <li key={link.href}>
                     <Link
                       href={link.href}
+                      prefetch={link.prefetch}
                       className="text-muted-foreground hover:text-foreground transition-colors text-sm"
                     >
                       {link.label}
@@ -116,15 +117,6 @@ export const Footer: React.FC = () => {
             </div>
           ))}
         </div>
-
-
-
-
-
-
-
-
-
 
         {/* Bottom Section */}
         <div className="border-t pt-8 flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">

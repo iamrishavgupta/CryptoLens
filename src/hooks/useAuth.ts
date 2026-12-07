@@ -19,6 +19,7 @@ interface AuthState {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isInitialized: boolean;
   error: string | null;
 }
 
@@ -34,31 +35,32 @@ interface AuthActions {
 }
 
 export function useAuth(): AuthState & AuthActions {
-  const { 
-    user, 
-    isLoading, 
-    error, 
-    setError, 
-    login: storeLogin,
-    loginWithGoogle: storeLoginWithGoogle,
-    loginWithGitHub: storeLoginWithGitHub,
-    register: storeRegister,
-    logout: storeLogout,
-    updateProfile: storeUpdateProfile,
-    resetPassword: storeResetPassword,
-    initializeAuth
-  } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
+  const isLoading = useAuthStore((s) => s.isLoading);
+  const isInitialized = useAuthStore((s) => s.isInitialized);
+  const error = useAuthStore((s) => s.error);
+  const setError = useAuthStore((s) => s.setError);
+  const storeLogin = useAuthStore((s) => s.login);
+  const storeLoginWithGoogle = useAuthStore((s) => s.loginWithGoogle);
+  const storeLoginWithGitHub = useAuthStore((s) => s.loginWithGitHub);
+  const storeRegister = useAuthStore((s) => s.register);
+  const storeLogout = useAuthStore((s) => s.logout);
+  const storeUpdateProfile = useAuthStore((s) => s.updateProfile);
+  const storeResetPassword = useAuthStore((s) => s.resetPassword);
+  const initializeAuth = useAuthStore((s) => s.initializeAuth);
 
   const isAuthenticated = user !== null;
 
-  // Initialize auth state on mount
   useEffect(() => {
     initializeAuth();
   }, [initializeAuth]);
 
-  const login = useCallback(async (credentials: LoginCredentials) => {
-    await storeLogin(credentials.email, credentials.password);
-  }, [storeLogin]);
+  const login = useCallback(
+    async (credentials: LoginCredentials) => {
+      await storeLogin(credentials.email, credentials.password);
+    },
+    [storeLogin]
+  );
 
   const loginWithGoogle = useCallback(async () => {
     await storeLoginWithGoogle();
@@ -68,21 +70,34 @@ export function useAuth(): AuthState & AuthActions {
     await storeLoginWithGitHub();
   }, [storeLoginWithGitHub]);
 
-  const register = useCallback(async (credentials: RegisterCredentials) => {
-    await storeRegister(credentials.email, credentials.password, credentials.displayName);
-  }, [storeRegister]);
+  const register = useCallback(
+    async (credentials: RegisterCredentials) => {
+      await storeRegister(
+        credentials.email,
+        credentials.password,
+        credentials.displayName
+      );
+    },
+    [storeRegister]
+  );
 
   const logout = useCallback(async () => {
     await storeLogout();
   }, [storeLogout]);
 
-  const updateProfile = useCallback(async (updates: Partial<User>) => {
-    await storeUpdateProfile(updates);
-  }, [storeUpdateProfile]);
+  const updateProfile = useCallback(
+    async (updates: Partial<User>) => {
+      await storeUpdateProfile(updates);
+    },
+    [storeUpdateProfile]
+  );
 
-  const resetPassword = useCallback(async (email: string) => {
-    await storeResetPassword(email);
-  }, [storeResetPassword]);
+  const resetPassword = useCallback(
+    async (email: string) => {
+      await storeResetPassword(email);
+    },
+    [storeResetPassword]
+  );
 
   const clearError = useCallback(() => {
     setError(null);
@@ -92,6 +107,7 @@ export function useAuth(): AuthState & AuthActions {
     user,
     isAuthenticated,
     isLoading,
+    isInitialized,
     error,
     login,
     loginWithGoogle,
@@ -104,9 +120,9 @@ export function useAuth(): AuthState & AuthActions {
   };
 }
 
-// Hook for checking authentication status without triggering re-renders
 export function useAuthStatus() {
-  const { user, isLoading } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
+  const isLoading = useAuthStore((s) => s.isLoading);
   return {
     isAuthenticated: user !== null,
     isLoading,
@@ -114,7 +130,6 @@ export function useAuthStatus() {
   };
 }
 
-// Hook for requiring authentication (redirects if not authenticated)
 export function useRequireAuth() {
   const { user, isLoading } = useAuth();
   return {

@@ -23,6 +23,8 @@ import {
   Eye,
   Download,
 } from "lucide-react";
+import { PageTransition } from "@/components/motion/PageTransition";
+import { ScrollReveal } from "@/components/motion/ScrollReveal";
 
 // Mock data for analytics
 const technicalIndicators = [
@@ -96,11 +98,12 @@ export default function AnalyticsPageClient() {
         isMobileMenuOpen={sidebarOpen}
         setIsMobileMenuOpen={setSidebarOpen}
       />
-      <div className="container mx-auto px-4">
+      <div className="container mx-auto px-0 sm:px-4">
         <div className="w-full max-w-[1536px] mx-auto flex">
           <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-          <main className="flex-1 p-5">
-            <div className="space-y-6">
+          <main className="flex-1 min-w-0 overflow-x-hidden px-3 py-3 sm:p-5">
+            <PageTransition>
+              <div className="space-y-6">
               <div className="flex justify-between items-center">
                 <div>
                   <h1 className="text-3xl font-bold">Advanced Analytics</h1>
@@ -130,7 +133,8 @@ export default function AnalyticsPageClient() {
 
                 <TabsContent value={selectedTimeframe} className="space-y-6">
                   {/* Technical Analysis */}
-                  <Card>
+                  <ScrollReveal staggerSelector=".analytics-card">
+                    <Card className="analytics-card interactive-card">
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
                         <BarChart3 className="w-5 h-5" />
@@ -175,7 +179,7 @@ export default function AnalyticsPageClient() {
                   </Card>
 
                   {/* On-Chain Metrics */}
-                  <Card>
+                  <Card className="analytics-card interactive-card">
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
                         <Activity className="w-5 h-5" />
@@ -216,6 +220,7 @@ export default function AnalyticsPageClient() {
                       </div>
                     </CardContent>
                   </Card>
+                  </ScrollReveal>
 
                   {/* Sentiment Analysis */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -304,7 +309,7 @@ export default function AnalyticsPageClient() {
                   </div>
 
                   {/* Risk Metrics */}
-                  <Card>
+                  <Card className="interactive-card">
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
                         <LineChart className="w-5 h-5" />
@@ -349,6 +354,7 @@ export default function AnalyticsPageClient() {
                 </TabsContent>
               </Tabs>
             </div>
+            </PageTransition>
           </main>
         </div>
       </div>

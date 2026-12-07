@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Star,
 } from "lucide-react";
+import { PageTransition } from "@/components/motion/PageTransition";
 
 const products = [
   {
@@ -144,7 +145,8 @@ export default function ProductsPage() {
       />
       <div className="flex">
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-        <main className="flex-1 min-w-0">
+        <main className="flex-1 min-w-0 overflow-x-hidden">
+          <PageTransition>
           <div className="container mx-auto px-4 py-5">
             <div className="space-y-8">
               {/* Header */}
@@ -180,7 +182,7 @@ export default function ProductsPage() {
                   return (
                     <Card
                       key={product.id}
-                      className="group hover:shadow-lg transition-shadow duration-300"
+                      className="interactive-card group hover:shadow-lg transition-[transform,box-shadow,border-color] duration-200"
                     >
                       <CardHeader>
                         <div className="flex items-start justify-between">
@@ -279,6 +281,7 @@ export default function ProductsPage() {
               </div>{" "}
             </div>
           </div>
+          </PageTransition>
         </main>
       </div>
     </div>

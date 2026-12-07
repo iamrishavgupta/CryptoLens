@@ -2,35 +2,12 @@ import React from "react";
 export const dynamic = "force-dynamic";
 import HomeLayout from "@/components/layout/HomeLayout";
 import { HomePageClient } from "@/components/client/pages/HomePageClient";
+import { fetchMarketCoinsServer } from "@/lib/market-server";
 
 async function getTrendingCoins() {
   try {
-    const baseUrl =
-      process.env.NEXT_PUBLIC_APP_URL ||
-      `https://${process.env.VERCEL_URL}`;
-
-    const res = await fetch(
-      `${baseUrl}/api/market?per_page=10&page=1`,
-      { next: { revalidate: 60 } }
-    );
-
-    const json = await res.json();
-
-    if (json.success) {
-      return json.data.map((coin: any) => ({
-        id: coin.id,
-        symbol: coin.symbol,
-        name: coin.name,
-        image: coin.image,
-        currentPrice: coin.currentPrice,
-        priceChange24h: coin.priceChange24h,
-        priceChangePercentage24h: coin.priceChangePercentage24h,
-        marketCap: coin.marketCap,
-        volume24h: coin.totalVolume,
-        sparkline: [],
-        rank: coin.marketCapRank,
-      }));
-    }
+    const coins = await fetchMarketCoinsServer(1, 100, "usd", "market_cap_desc");
+    return coins;
   } catch (e) {
     console.error("Failed to fetch trending coins:", e);
   }
@@ -102,12 +79,26 @@ const mockPortfolio = {
 };
 
 export default async function HomePage() {
-  const trendingCoins = await getTrendingCoins();
+  const initialMarketCoins = await getTrendingCoins();
+  const trendingCoins = initialMarketCoins.slice(0, 10).map((coin) => ({
+    id: coin.id,
+    symbol: coin.symbol,
+    name: coin.name,
+    image: coin.image,
+    currentPrice: coin.currentPrice,
+    priceChange24h: coin.priceChange24h,
+    priceChangePercentage24h: coin.priceChangePercentage24h,
+    marketCap: coin.marketCap,
+    volume24h: coin.totalVolume,
+    sparkline: [],
+    rank: coin.marketCapRank,
+  }));
 
   return (
     <HomeLayout>
       <HomePageClient
         trendingCoins={trendingCoins}
+        initialMarketCoins={initialMarketCoins}
         newsArticles={mockNewsArticles}
         portfolio={mockPortfolio}
       />

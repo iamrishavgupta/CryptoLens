@@ -191,19 +191,35 @@ export const useMarketStore = create<MarketState>()(
           );
           const json = await res.json();
           const trending =
-            json.coins?.map((item: any) => ({
-              id: item.item.id,
-              coinId: item.item.coin_id,
-              name: item.item.name,
-              symbol: item.item.symbol,
-              marketCapRank: item.item.market_cap_rank,
-              thumb: item.item.thumb,
-              small: item.item.small,
-              large: item.item.large,
-              slug: item.item.slug,
-              priceBtc: item.item.price_btc,
-              score: item.item.score,
-            })) || [];
+            json.coins?.map(
+              (item: {
+                item: {
+                  id: string;
+                  coin_id: number;
+                  name: string;
+                  symbol: string;
+                  market_cap_rank: number;
+                  thumb: string;
+                  small: string;
+                  large: string;
+                  slug: string;
+                  price_btc: number;
+                  score: number;
+                };
+              }) => ({
+                id: item.item.id,
+                coinId: item.item.coin_id,
+                name: item.item.name,
+                symbol: item.item.symbol,
+                marketCapRank: item.item.market_cap_rank,
+                thumb: item.item.thumb,
+                small: item.item.small,
+                large: item.item.large,
+                slug: item.item.slug,
+                priceBtc: item.item.price_btc,
+                score: item.item.score,
+              })
+            ) || [];
           setTrendingCoins(trending);
         } catch (error) {
           setTrendingError(

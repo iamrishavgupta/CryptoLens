@@ -9,7 +9,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -18,7 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import {
-  User, Bell, Palette, Shield, Database, LogOut, Save, Upload, Trash2,
+  User, Bell, Palette, Shield, Database, Save, Upload, Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -154,6 +153,15 @@ function SettingsPageClientComponent() {
   };
 
   const handleThemeChange = (newTheme: string) => {
+    if (typeof document !== "undefined") {
+      const root = document.documentElement;
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")
+        .matches;
+      if (!reduced) {
+        root.classList.add("theme-transitioning");
+        setTimeout(() => root.classList.remove("theme-transitioning"), 230);
+      }
+    }
     setTheme(newTheme);
     setPreferences((prev) => ({
       ...prev,
@@ -171,8 +179,12 @@ function SettingsPageClientComponent() {
       await deleteUser(auth.currentUser);
       toast.success("Account deleted");
       await logout();
-    } catch (error: any) {
-      if (error.code === "auth/wrong-password" || error.code === "auth/invalid-credential") {
+    } catch (error: unknown) {
+      const code =
+        typeof error === "object" && error !== null && "code" in error
+          ? String((error as { code?: string }).code)
+          : "";
+      if (code === "auth/wrong-password" || code === "auth/invalid-credential") {
         toast.error("Incorrect password");
       } else {
         toast.error("Failed to delete account. Please try again.");

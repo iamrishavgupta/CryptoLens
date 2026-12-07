@@ -15,8 +15,8 @@ const requestHeaders = {
 
 export const revalidate = 300;
 
-const asRecord = (value: unknown): Record<string, any> =>
-  value && typeof value === "object" ? (value as Record<string, any>) : {};
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" ? (value as Record<string, unknown>) : {};
 
 export async function GET() {
   try {
@@ -65,6 +65,9 @@ export async function GET() {
       const marketCap = asRecord(detail.market_cap);
       const change = asRecord(detail.floor_price_24h_percentage_change);
 
+      const rawImage = String(image.small || image.small_2x || image.large || "");
+      const safeImage = rawImage.includes("missing_") ? "" : rawImage;
+
       return {
         id: String(detail.id || listItem.id || `nft-${index}`),
         name: String(detail.name || listItem.name || "Unknown Collection"),
@@ -74,7 +77,7 @@ export async function GET() {
         ),
         contractAddress:
           detail.contract_address || listItem.contract_address || null,
-        image: String(image.small || image.small_2x || image.large || ""),
+        image: safeImage,
         nativeCurrencySymbol: String(
           detail.native_currency_symbol || detail.native_currency || "Ξ"
         ),

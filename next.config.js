@@ -25,6 +25,9 @@ const nextConfig = {
   turbopack: {
     resolveExtensions: [".tsx", ".ts", ".jsx", ".js"],
   },
+  experimental: {
+    optimizePackageImports: ["lucide-react", "recharts"],
+  },
   async headers() {
     return [
       {
